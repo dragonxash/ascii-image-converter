@@ -188,4 +188,11 @@
     <string name="input_hint_color_fill">0 ~ 100（百分比）</string>
     <string name="input_out_of_range">请输入 %1$d ~ %2$d 之间的整数</string>
     <string name="input_hint_tap">点数字可以直接输入</string>
+
+    <!-- 输出图片格式（1.6.0） -->
+    <string name="settings_output_format">输出图片格式</string>
+    <string name="settings_output_format_desc">存图、分享、批量保存都用这个格式</string>
+    <string name="output_format_png">PNG</string>
+    <string name="output_format_jpg">JPG</string>
+    <string name="output_format_bmp">BMP</string>
 </resources>

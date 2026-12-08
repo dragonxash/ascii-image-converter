@@ -384,6 +384,12 @@ NEW_STRINGS = [
     "capture_empty_title",
     "capture_empty_message",
     "capture_empty_use_pick",
+    # 1.6.0：输出图片格式
+    "settings_output_format",
+    "settings_output_format_desc",
+    "output_format_png",
+    "output_format_jpg",
+    "output_format_bmp",
 ]
 locale_names = {}
 for lang, rel in (

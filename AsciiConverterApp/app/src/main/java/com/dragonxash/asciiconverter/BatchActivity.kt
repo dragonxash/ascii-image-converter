@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.dragonxash.asciiconverter.core.AppPrefs
 import com.dragonxash.asciiconverter.core.AsciiArtConverter
 import com.dragonxash.asciiconverter.core.AsciiArtExporter
 import com.dragonxash.asciiconverter.core.AsciiArtOptions
@@ -365,6 +366,8 @@ class BatchActivity : BaseActivity() {
             toast(getString(R.string.toast_no_result))
             return
         }
+        // 格式取设置面板里选的那一个——**批量页不另设选项**，跟主界面存图共用同一份设置
+        val format = AppPrefs.outputFormat(this)
         withStoragePermission {
             lifecycleScope.launch {
                 var saved = 0
@@ -372,7 +375,12 @@ class BatchActivity : BaseActivity() {
                     val bitmap = item.result?.bitmap ?: return@forEach
                     try {
                         withContext(Dispatchers.IO) {
-                            AsciiArtExporter.savePng(applicationContext, bitmap, item.name)
+                            AsciiArtExporter.saveImage(
+                                applicationContext,
+                                bitmap,
+                                item.name,
+                                format
+                            )
                         }
                         saved++
                     } catch (e: Throwable) {

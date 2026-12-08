@@ -45,6 +45,7 @@ import com.dragonxash.asciiconverter.core.AsciiArtOptions
 import com.dragonxash.asciiconverter.core.AsciiArtResult
 import com.dragonxash.asciiconverter.core.Diagnostics
 import com.dragonxash.asciiconverter.core.DitherMode
+import com.dragonxash.asciiconverter.core.OutputFormat
 import com.dragonxash.asciiconverter.core.Pc98Quantizer
 import com.dragonxash.asciiconverter.core.PictureDecoder
 import com.dragonxash.asciiconverter.core.Preset
@@ -125,6 +126,9 @@ class MainActivity : BaseActivity() {
 
     /** 「中间色处理」的三个标签，切选项时要在它们之间同步选中状态。 */
     private val ditherChips = mutableMapOf<DitherMode, Chip>()
+
+    /** 「输出图片格式」的三个标签，同上。 */
+    private val outputFormatChips = mutableMapOf<OutputFormat, Chip>()
 
     /**
      * 调色板面板里正在编辑的 16 色。
@@ -463,7 +467,7 @@ class MainActivity : BaseActivity() {
         binding.captureBtn.clicks { launchCamera() }
         binding.importBtn.clicks { showImportSheet() }
         binding.batchBtn.clicks { batchLauncher.launch(BatchActivity.createIntent(this, options)) }
-        binding.saveBtn.clicks { savePngFile() }
+        binding.saveBtn.clicks { saveImageFile() }
         binding.shareBtn.clicks { shareResult() }
 
         // 预览区双指缩放：放大后才显示倍数角标，点角标回 1×
@@ -1072,6 +1076,7 @@ class MainActivity : BaseActivity() {
         styleSheetBinding = sheetBinding
         buildPresetChips(sheetBinding)
         buildDitherChips(sheetBinding)
+        buildOutputFormatChips(sheetBinding)
 
         val dialog = BottomSheetDialog(this)
         dialog.setContentView(sheetBinding.root)
@@ -1123,6 +1128,34 @@ class MainActivity : BaseActivity() {
             }
             ditherChips[mode] = chip
             sheetBinding.ditherGroup.addView(chip)
+        }
+    }
+
+    /**
+     * 建「输出图片格式」标签。
+     *
+     * 直接遍历 [OutputFormat] 的枚举项，以后加一种格式不用回来改这里。
+     *
+     * 注意它**不改渲染参数**——格式只影响导出时的编码方式，
+     * 所以选中之后**不需要重新转换**，直接存进 [AppPrefs] 即可。
+     */
+    private fun buildOutputFormatChips(sheetBinding: DialogStyleBinding) {
+        sheetBinding.outputFormatGroup.removeAllViews()
+        outputFormatChips.clear()
+        OutputFormat.entries.forEach { format ->
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                text = getString(format.titleRes)
+                isCheckable = true
+                isClickable = true
+                setOnClickListener {
+                    if (!syncingChips) {
+                        AppPrefs.setOutputFormat(this@MainActivity, format)
+                    }
+                }
+            }
+            outputFormatChips[format] = chip
+            sheetBinding.outputFormatGroup.addView(chip)
         }
     }
 
@@ -1196,6 +1229,8 @@ class MainActivity : BaseActivity() {
         sheetBinding.resetBtn.setOnClickListener {
             // 「恢复默认」= 回到出厂状态，模式开关也一起复位
             updateOptions { Preset.default.applyTo(it).copy(blocksOnly = false) }
+            // 输出格式也复位（它就摆在这个面板里，不复位会让人以为没生效）
+            AppPrefs.setOutputFormat(this, OutputFormat.default)
             styleSheetBinding?.let { syncStyleSheet(it) }
         }
         sheetBinding.doneBtn.setOnClickListener { dialog.dismiss() }
@@ -1253,6 +1288,7 @@ class MainActivity : BaseActivity() {
             sheetBinding.pc98Sw.isChecked = options.pc98Palette
             sheetBinding.textModeSw.isChecked = textMode
             syncDitherChips(sheetBinding, options.dither)
+            syncOutputFormatChips(sheetBinding, AppPrefs.outputFormat(this))
             syncPc98Ui(sheetBinding)
             syncBlocksOnlyUi(sheetBinding)
         } finally {
@@ -1268,6 +1304,21 @@ class MainActivity : BaseActivity() {
                 sheetBinding.ditherGroup.check(chip.id)
             } else {
                 sheetBinding.ditherGroup.clearCheck()
+            }
+        } finally {
+            syncingChips = false
+        }
+    }
+
+    /** 把「输出图片格式」的选中态刷到标签上。 */
+    private fun syncOutputFormatChips(sheetBinding: DialogStyleBinding, current: OutputFormat) {
+        syncingChips = true
+        try {
+            val chip = outputFormatChips[current]
+            if (chip != null) {
+                sheetBinding.outputFormatGroup.check(chip.id)
+            } else {
+                sheetBinding.outputFormatGroup.clearCheck()
             }
         } finally {
             syncingChips = false
@@ -1631,17 +1682,29 @@ class MainActivity : BaseActivity() {
 
     private fun baseName(): String = sourceName ?: "ascii"
 
-    private fun savePngFile() {
+    /**
+     * 存图。
+     *
+     * 编码格式取设置面板里选的那一个——**存图、分享、批量保存共用同一份设置**，
+     * 所以批量页不需要另设一项。
+     */
+    private fun saveImageFile() {
         val converted = result
         if (converted == null) {
             toast(getString(R.string.toast_no_image))
             return
         }
+        val format = AppPrefs.outputFormat(this)
         withStoragePermission {
             lifecycleScope.launch {
                 try {
                     val saved = withContext(Dispatchers.IO) {
-                        AsciiArtExporter.savePng(applicationContext, converted.bitmap, baseName())
+                        AsciiArtExporter.saveImage(
+                            applicationContext,
+                            converted.bitmap,
+                            baseName(),
+                            format
+                        )
                     }
                     toast(getString(R.string.toast_saved, saved.readablePath))
                 } catch (e: Throwable) {
@@ -1692,15 +1755,22 @@ class MainActivity : BaseActivity() {
             return
         }
         // 分享走 cache 目录 + FileProvider，不需要任何权限
+        // 格式同样跟设置走——分享出去的和存进相册的是同一个格式
+        val format = AppPrefs.outputFormat(this)
         lifecycleScope.launch {
             try {
                 val file = withContext(Dispatchers.IO) {
-                    AsciiArtExporter.writePngToCache(applicationContext, converted.bitmap, baseName())
+                    AsciiArtExporter.writeImageToCache(
+                        applicationContext,
+                        converted.bitmap,
+                        baseName(),
+                        format
+                    )
                 }
                 val intent = AsciiArtExporter.createShareIntent(
                     this@MainActivity,
                     file,
-                    AsciiArtExporter.PNG_MIME_TYPE
+                    format.mimeType
                 )
                 startActivity(
                     Intent.createChooser(intent, getString(R.string.main_share))

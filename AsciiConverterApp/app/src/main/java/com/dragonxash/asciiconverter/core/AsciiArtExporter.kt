@@ -26,11 +26,17 @@ object AsciiArtExporter {
     /** 相册/下载里的子目录名。 */
     private const val ALBUM_NAME = "AsciiConverter"
 
-    const val PNG_MIME_TYPE = "image/png"
     const val TEXT_MIME_TYPE = "text/plain"
 
-    private const val PNG_FILE_SUFFIX = "_ascii.png"
     private const val TEXT_FILE_SUFFIX = "_ascii.txt"
+
+    /**
+     * JPG 编码质量。
+     *
+     * 95 是画质与体积的平衡点：字符画的笔画往往只有几个像素宽，
+     * 100 反而会因为块效应在边缘出现可见色斑，而 90 以下细笔画就开始糊。
+     */
+    private const val JPG_QUALITY = 95
 
     private const val CACHE_EXPORT_DIR = "export"
 
@@ -45,18 +51,26 @@ object AsciiArtExporter {
     /** @return true 表示这台设备保存文件需要写外部存储权限。 */
     fun needsWritePermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
-    /** 保存成 PNG 到相册。 */
+    /**
+     * 保存成图片到相册。编码格式由 [format] 决定。
+     *
+     * 注意：**格式只影响编码方式，不影响画面内容**——
+     * 渲染出来的位图始终是同一张，这里只是换一种方式把它写到文件里。
+     */
     @WorkerThread
-    fun savePng(context: Context, bitmap: Bitmap, baseName: String): SavedFile = save(
+    fun saveImage(
+        context: Context,
+        bitmap: Bitmap,
+        baseName: String,
+        format: OutputFormat
+    ): SavedFile = save(
         context = context,
-        displayName = buildFileName(baseName, PNG_FILE_SUFFIX),
-        mimeType = PNG_MIME_TYPE,
+        displayName = buildFileName(baseName, format.fileSuffix),
+        mimeType = format.mimeType,
         relativeDirectory = Environment.DIRECTORY_PICTURES,
         isPicture = true
     ) { output ->
-        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-            error("PNG 编码失败")
-        }
+        writeBitmap(bitmap, format, output)
     }
 
     /** 保存成 TXT 到下载目录。 */
@@ -72,16 +86,59 @@ object AsciiArtExporter {
         output.flush()
     }
 
-    /** 把 PNG 写到 cache，用于分享（不需要权限）。 */
+    /** 把图片写到 cache，用于分享（不需要权限）。 */
     @WorkerThread
-    fun writePngToCache(context: Context, bitmap: Bitmap, baseName: String): File {
-        val file = File(exportCacheDir(context), buildFileName(baseName, PNG_FILE_SUFFIX))
-        FileOutputStream(file).use { output ->
-            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                error("PNG 编码失败")
+    fun writeImageToCache(
+        context: Context,
+        bitmap: Bitmap,
+        baseName: String,
+        format: OutputFormat
+    ): File {
+        val file = File(exportCacheDir(context), buildFileName(baseName, format.fileSuffix))
+        FileOutputStream(file).use { output -> writeBitmap(bitmap, format, output) }
+        return file
+    }
+
+    /**
+     * 按格式把位图写进输出流。
+     *
+     * - PNG → `Bitmap.CompressFormat.PNG`，无损
+     * - JPG → `Bitmap.CompressFormat.JPEG`，有损，**不带 alpha**。
+     *   本 App 渲染时铺满了背景色（见 `AsciiArtConverter`），位图本来就是不透明的，
+     *   所以丢掉 alpha 没有任何损失。
+     * - BMP → 自己写的 [BmpEncoder]（Android 没有 BMP 这个 CompressFormat）。
+     *
+     * BMP 那条按**行**取像素而不是整张 `getPixels`，
+     * 峰值内存只多一行（宽 × 4 字节），不会因为一张大图再顶一份完整缓冲。
+     */
+    private fun writeBitmap(bitmap: Bitmap, format: OutputFormat, output: OutputStream) {
+        when (format) {
+            OutputFormat.Png -> {
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    error("PNG 编码失败")
+                }
+            }
+
+            OutputFormat.Jpg -> {
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPG_QUALITY, output)) {
+                    error("JPG 编码失败")
+                }
+            }
+
+            OutputFormat.Bmp -> {
+                val width = bitmap.width
+                val row = IntArray(width)
+                BmpEncoder.write(
+                    width,
+                    bitmap.height,
+                    { y ->
+                        bitmap.getPixels(row, 0, width, 0, y, width, 1)
+                        row
+                    },
+                    output
+                )
             }
         }
-        return file
     }
 
     /** 把 TXT 写到 cache，用于分享（不需要权限）。 */

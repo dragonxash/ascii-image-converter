@@ -6,14 +6,14 @@
 
 `An Android app that converts photos to ASCII art and back. No network, no permissions, 1.6 MB.`
 
-[![Release](https://img.shields.io/badge/release-v1.5.0-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.0-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
 
 | 项 | 值 |
 | --- | --- |
 | 包名 | `com.dragonxash.asciiconverter` |
-| 版本 | **1.5.0**（versionCode 14） |
+| 版本 | **1.6.0**（versionCode 15） |
 | 系统要求 | Android 8.0（API 26）及以上 |
 | 联网 | **完全不联网**，转换全程本地跑 |
 | 权限 | Android 10+ 上**零权限**（见下） |
@@ -26,17 +26,17 @@
 
 ### 装到手机
 
-到 [Releases](../../releases/latest) 下载 **`ascii-image-converter-1.5.0.apk`**（1,679,036 字节）直接装。
+到 [Releases](../../releases/latest) 下载 **`ascii-image-converter-1.6.0.apk`**（1,681,560 字节）直接装。
 
 ```
-sha256  b772fe166a8700483abba678a9afc018ca6a213a8a1bf16c960ddea76e66959c
+sha256  757af25a9fe64e492ae388279821a595b26996b6d1e6ed2bc919609a6b8e1c1b
 ```
 
-仓库 `AsciiConverterApp/deliver/` 下也有一份同哈希的副本（文件名是中文的 `ASCII图片转换器-1.5.0.apk`，
+仓库 `AsciiConverterApp/deliver/` 下也有一份同哈希的副本（文件名是中文的 `ASCII图片转换器-1.6.0.apk`，
 与 Release 附件是同一个文件；Release 附件用 ASCII 文件名只是为了下载链接稳定）。
 
 > 提示「未知来源应用被禁止」时，去系统设置给对应的文件管理器/浏览器开一下
-> 「允许安装未知应用」。从 1.0.0 到 1.5.0 包名与签名密钥从未变过，**任何历史版本都能直接覆盖安装**。
+> 「允许安装未知应用」。从 1.0.0 到 1.6.0 包名与签名密钥从未变过，**任何历史版本都能直接覆盖安装**。
 
 ### 自己编译
 
@@ -58,14 +58,14 @@ cd AsciiConverterApp
 
 ### 跑校验脚本
 
-项目不带单元测试，改用 **21 个静态校验脚本**把算法常量、字符串格式、源码结构、界面语言配置钉住：
+项目不带单元测试，改用 **23 个静态校验脚本**把算法常量、字符串格式、源码结构、界面语言配置、输出格式钉住：
 
 ```bash
-# 根目录 11 个：字符表常量、占位符、源图链路、抖动、调色板、ANSI 往返、伪彩、量化、
-#              release 字符表、预览缩放、界面语言
+# 根目录 12 个：字符表常量、占位符、源图链路、抖动、调色板、ANSI 往返、伪彩、量化、
+#              release 字符表、预览缩放、界面语言、输出格式
 for f in verify_*.py; do python "$f" && echo "PASS $f"; done
 
-# deliver/ 下 10 个（同一批脚本，从交付目录再跑一遍，防止路径写死导致的假通过）
+# deliver/ 下 11 个（同一批脚本，从交付目录再跑一遍，防止路径写死导致的假通过）
 cd AsciiConverterApp/deliver
 for f in verify_*.py; do python "$f" && echo "PASS $f"; done
 ```
@@ -163,6 +163,24 @@ flowchart TD
 三条回退路 + 全失败必须弹框（**不能静默 return**），否则用户看到的就是
 「拍完回来还显示『还没有图片』，而且一声不吭」。
 
+### 输出图片格式（PNG / JPG / BMP）
+
+设置面板底部多了一项「输出图片格式」。**存图、分享、批量页「全部保存」三处共用这一个设置**——
+所以批量页不用自己再列一项，改一次三处一起变。
+
+格式只影响**导出时的编码方式**，**不影响画面内容**：渲染出来的始终是同一张 ARGB_8888 位图。
+
+| 格式 | 特点 |
+| --- | --- |
+| **PNG**（默认） | 无损、带 alpha、兼容性最好 |
+| **JPG** | 有损压缩、体积小，**没有 alpha**（本 App 的位图本来就铺满背景色、不透明，无损失） |
+| **BMP** | 24 位**无压缩**，不用解码器也能读。**Android 压根没有 BMP 的 `Bitmap.CompressFormat`**，所以编码器是手写的（`core/BmpEncoder.kt`） |
+
+手写位图编码器有三个容易错的地方：**像素是 BGR 不是 RGB**（写反了红蓝互换）、
+**每行按 4 字节对齐**（漏了整张图斜着走）、**自底向上**（写反了整张图上下颠倒）。
+这三个错编译期查不出来，所以这个编码器**不依赖任何 Android API**，
+以便离线编译运行、拿产出字节去和独立实现逐字节对拍——实测 174 字节完全一致。
+
 ---
 
 ## 三、验证记录
@@ -174,14 +192,15 @@ flowchart TD
 | --- | --- | --- |
 | 编译 | `assembleRelease` + `assembleDebug` | `BUILD SUCCESSFUL` |
 | 代码级编译警告 | `grep -c "^w: file://"` 构建日志 | **0 条** |
-| 静态校验脚本 | 根目录 11 个 + `deliver/` 10 个 | **21/21 PASS** |
+| 静态校验脚本 | 根目录 12 个 + `deliver/` 11 个 | **23/23 PASS** |
 | 界面语言四处配置 | 枚举 ↔ `res/values-*` ↔ `locales_config` ↔ `localeFilters` | 对齐；三语言键集与占位符零偏差 |
+| **BMP 编码器字节正确性** | 离线真编译真运行 + **另写一份独立实现逐字节对拍** | **174 字节完全一致**；头部字段全对、35 像素全对、行对齐填充全为 0 |
 | 日文资源是否真进包 | `aapt2 dump badging` / `dump resources` + 字节层复核 `resources.arsc` | `locales: '--_--' 'en' 'ja'`；`app_name` 有 `(ja) "ASCII 画像コンバーター"` |
 | 字符表常量 | 与上游 GLSL 逐字节比对，Python 复刻查表 | 一致（含「源码注释写 95 级、实测 92 项」的修正） |
 | 亮度往返 | 92 字符全量转换 | 最大偏差 1 级，平均 0.196 级 |
 | release 包内容 | ZIP 条目级比对（781 条 CRC/尺寸/时间戳） | 与交付包**全部一致** |
 | 签名 | `apksigner verify --print-certs` | v2 方案通过，RSA 2048，证书 SHA-256 `37c4513…` |
-| 体积 | 与上一版对比 | release 1.60 MB（原 App 43 MB；1.5.0 比 1.4.5 多 13.5 KB，正是日文资源） |
+| 体积 | 与上一版对比 | release 1.60 MB（原 App 43 MB；1.5.0 比 1.4.5 多 13.5 KB 正是日文资源，1.6.0 再多 2.5 KB） |
 
 ### 一个容易误判的点：重建包的哈希和交付包不一样
 
@@ -227,6 +246,9 @@ flowchart TD
   「原来真的只开了一次流」这个前提没在真机验。
 - **1.4.2 的批量页 SAF 多选入口**，一次都没在真机上点过。
 - **1.4.0 的「文字结果」闪退**根因是推出来的（占位符类型不匹配），没复现过原始崩溃。
+- **1.6.0 的 BMP 输出没在真机上看过。** 字节层面已做到与独立实现逐字节一致、字段全部符合规范，
+  但「某个看图 App 认不认这个 BMP」「存进相册后系统相册会不会索引到它」只能上手看。
+  **JPG 的画质（质量参数取 95）也没有真机对比过。**
 
 **待办**
 
@@ -244,18 +266,18 @@ flowchart TD
 │   ├── app/
 │   │   ├── build.gradle.kts      ← 签名配置从 keystore.properties 读取（见「签名」）
 │   │   ├── proguard-rules.pro
-│   │   └── src/main/             ← 18 个 Kotlin + 33 个布局/资源
+│   │   └── src/main/             ← 20 个 Kotlin + 33 个布局/资源
 │   ├── gradlew / gradle/wrapper/ ← Gradle 8.14.3 wrapper
 │   └── deliver/                  ← 交付目录
-│       ├── ASCII图片转换器-1.5.0.apk
+│       ├── ASCII图片转换器-1.6.0.apk
 │       ├── app-debug.apk
 │       ├── README-ASCII图片转换器.md   ← 完整说明（功能/算法/FAQ）
-│       ├── 更新说明-1.0.2 ~ 1.5.0.md   ← 每版的根因 / 改法 / 验证
+│       ├── 更新说明-1.0.2 ~ 1.6.0.md   ← 每版的根因 / 改法 / 验证
 │       ├── 排错说明-如何取错误详情.md
 │       ├── pc98画风教程/               ← 4 组对比图 + 可运行 Python demo
-│       ├── verify_*.py                ← 10 个校验脚本
+│       ├── verify_*.py                ← 11 个校验脚本
 │       └── old/                       ← 历史版本 APK 归档
-├── verify_*.py                   ← 11 个校验脚本（含需 repo/ 与 lib-ref/ 的 verify_consts.py）
+├── verify_*.py                   ← 12 个校验脚本（含需 repo/ 与 lib-ref/ 的 verify_consts.py）
 ├── build-app.sh / build.sh       ← 原始一键构建脚本（依赖工作区里的 .build-env，不在仓库内）
 ├── gen_*.py / extract_table.py   ← 图标与常量生成脚本
 ├── repo/                         ← 参考实现 tAsciiArtPlayer 源码快照（Apache-2.0，见 NOTICE）
@@ -330,6 +352,7 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.0** | **设置里加「输出图片格式」**（PNG / JPG / BMP）。存图、分享、批量保存共用同一项 |
 | **1.5.0** | **新增日文界面**（第 3 门语言）。只多了语言，**转换算法一点没动** |
 | **1.4.5** | 修「点拍照 → 选图 → 回来还是『还没有图片』」（三重静默失效叠加） |
 | **1.4.4** | 修「放大后一挪动就跳回左上角」（`OverScroller.fling()` 起始位置写成 `0, 0`） |

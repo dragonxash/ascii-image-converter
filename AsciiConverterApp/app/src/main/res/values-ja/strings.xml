@@ -188,4 +188,11 @@
     <string name="input_hint_color_fill">0 ～ 100（パーセント）</string>
     <string name="input_out_of_range">%1$d ～ %2$d の整数を入力してください</string>
     <string name="input_hint_tap">数字をタップすると直接入力できます</string>
+
+    <!-- 出力画像フォーマット（1.6.0） -->
+    <string name="settings_output_format">出力画像フォーマット</string>
+    <string name="settings_output_format_desc">画像の保存・共有・一括保存で使われます</string>
+    <string name="output_format_png">PNG</string>
+    <string name="output_format_jpg">JPG</string>
+    <string name="output_format_bmp">BMP</string>
 </resources>

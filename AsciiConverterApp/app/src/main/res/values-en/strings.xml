@@ -186,4 +186,11 @@
     <string name="input_hint_color_fill">0 to 100 (percent)</string>
     <string name="input_out_of_range">Enter an integer between %1$d and %2$d</string>
     <string name="input_hint_tap">Tap a number to type it</string>
+
+    <!-- Output image format (1.6.0) -->
+    <string name="settings_output_format">Output image format</string>
+    <string name="settings_output_format_desc">Used by Save, Share and Batch save</string>
+    <string name="output_format_png">PNG</string>
+    <string name="output_format_jpg">JPG</string>
+    <string name="output_format_bmp">BMP</string>
 </resources>
