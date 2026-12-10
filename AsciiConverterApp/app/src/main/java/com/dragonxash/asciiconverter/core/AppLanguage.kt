@@ -84,13 +84,15 @@ enum class AppLanguage(
         }
 
         /**
-         * 给 [base] 套上当前选定的语言，交给 Activity 的 `attachBaseContext` 用。
+         * 给 [base] 套上语言，交给 Activity 的 `attachBaseContext` 用。
          *
          * 这是不依赖系统 per-app language 的保底实现：直接改 Configuration 再
          * `createConfigurationContext`。选「跟随系统」时原样返回。
+         *
+         * [language] 可以显式指定：切换语言时界面还没重建，当前 Context 拿到的还是
+         * 旧语言的字符串；用**目标语言**包一层再取文案，Toast 才不会滞后一档。
          */
-        fun wrap(base: Context): Context {
-            val language = load(base)
+        fun wrap(base: Context, language: AppLanguage = load(base)): Context {
             if (language == System) {
                 return base
             }

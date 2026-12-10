@@ -6,14 +6,14 @@
 
 `An Android app that converts photos to ASCII art and back. No network, no permissions, 1.6 MB.`
 
-[![Release](https://img.shields.io/badge/release-v1.6.0-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.1-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
 
 | 项 | 值 |
 | --- | --- |
 | 包名 | `com.dragonxash.asciiconverter` |
-| 版本 | **1.6.0**（versionCode 15） |
+| 版本 | **1.6.1**（versionCode 16） |
 | 系统要求 | Android 8.0（API 26）及以上 |
 | 联网 | **完全不联网**，转换全程本地跑 |
 | 权限 | Android 10+ 上**零权限**（见下） |
@@ -26,17 +26,17 @@
 
 ### 装到手机
 
-到 [Releases](../../releases/latest) 下载 **`ascii-image-converter-1.6.0.apk`**（1,681,560 字节）直接装。
+到 [Releases](../../releases/latest) 下载 **`ascii-image-converter-1.6.1.apk`**（1,681,860 字节）直接装。
 
 ```
-sha256  757af25a9fe64e492ae388279821a595b26996b6d1e6ed2bc919609a6b8e1c1b
+sha256  5c7d69c68e630d032ea1434e2d4806612e39f69367dbe549017e36d39cffc112
 ```
 
-仓库 `AsciiConverterApp/deliver/` 下也有一份同哈希的副本（文件名是中文的 `ASCII图片转换器-1.6.0.apk`，
+仓库 `AsciiConverterApp/deliver/` 下也有一份同哈希的副本（文件名是中文的 `ASCII图片转换器-1.6.1.apk`，
 与 Release 附件是同一个文件；Release 附件用 ASCII 文件名只是为了下载链接稳定）。
 
 > 提示「未知来源应用被禁止」时，去系统设置给对应的文件管理器/浏览器开一下
-> 「允许安装未知应用」。从 1.0.0 到 1.6.0 包名与签名密钥从未变过，**任何历史版本都能直接覆盖安装**。
+> 「允许安装未知应用」。从 1.0.0 到 1.6.1 包名与签名密钥从未变过，**任何历史版本都能直接覆盖安装**。
 
 ### 自己编译
 
@@ -200,7 +200,7 @@ flowchart TD
 | 亮度往返 | 92 字符全量转换 | 最大偏差 1 级，平均 0.196 级 |
 | release 包内容 | ZIP 条目级比对（781 条 CRC/尺寸/时间戳） | 与交付包**全部一致** |
 | 签名 | `apksigner verify --print-certs` | v2 方案通过，RSA 2048，证书 SHA-256 `37c4513…` |
-| 体积 | 与上一版对比 | release 1.60 MB（原 App 43 MB；1.5.0 比 1.4.5 多 13.5 KB 正是日文资源，1.6.0 再多 2.5 KB） |
+| 体积 | 与上一版对比 | release 1.60 MB（原 App 43 MB；1.5.0 比 1.4.5 多 13.5 KB 正是日文资源，1.6.0 再多 2.5 KB，1.6.1 只多 300 B） |
 
 ### 一个容易误判的点：重建包的哈希和交付包不一样
 
@@ -246,9 +246,10 @@ flowchart TD
   「原来真的只开了一次流」这个前提没在真机验。
 - **1.4.2 的批量页 SAF 多选入口**，一次都没在真机上点过。
 - **1.4.0 的「文字结果」闪退**根因是推出来的（占位符类型不匹配），没复现过原始崩溃。
-- **1.6.0 的 BMP 输出没在真机上看过。** 字节层面已做到与独立实现逐字节一致、字段全部符合规范，
-  但「某个看图 App 认不认这个 BMP」「存进相册后系统相册会不会索引到它」只能上手看。
-  **JPG 的画质（质量参数取 95）也没有真机对比过。**
+- **1.6.1 的 3 个 UI 修复本轮没做真机复测。** 按用户要求只做编译与静态校验；
+  Toolbar 标题、底部按钮换行、Toast 语言是否都对，请装机确认。
+- **1.6.0 的 BMP 输出在真机上已验过一次**（一加 8 Pro / Android 16：系统相册能打开、显示完整字符画），
+  但其它品牌看图 App 的兼容性、以及 JPG 画质观感（质量 95）仍只能上手看。
 
 **待办**
 
@@ -269,10 +270,10 @@ flowchart TD
 │   │   └── src/main/             ← 20 个 Kotlin + 33 个布局/资源
 │   ├── gradlew / gradle/wrapper/ ← Gradle 8.14.3 wrapper
 │   └── deliver/                  ← 交付目录
-│       ├── ASCII图片转换器-1.6.0.apk
+│       ├── ASCII图片转换器-1.6.1.apk
 │       ├── app-debug.apk
 │       ├── README-ASCII图片转换器.md   ← 完整说明（功能/算法/FAQ）
-│       ├── 更新说明-1.0.2 ~ 1.6.0.md   ← 每版的根因 / 改法 / 验证
+│       ├── 更新说明-1.0.2 ~ 1.6.1.md   ← 每版的根因 / 改法 / 验证
 │       ├── 排错说明-如何取错误详情.md
 │       ├── pc98画风教程/               ← 4 组对比图 + 可运行 Python demo
 │       ├── verify_*.py                ← 11 个校验脚本
@@ -352,6 +353,7 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.1** | **修 3 个真机 UI 问题**：Toolbar 标题截断、底部按钮换行、切语言 Toast 滞后一档 |
 | **1.6.0** | **设置里加「输出图片格式」**（PNG / JPG / BMP）。存图、分享、批量保存共用同一项 |
 | **1.5.0** | **新增日文界面**（第 3 门语言）。只多了语言，**转换算法一点没动** |
 | **1.4.5** | 修「点拍照 → 选图 → 回来还是『还没有图片』」（三重静默失效叠加） |

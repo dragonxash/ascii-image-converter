@@ -14,7 +14,7 @@
         android:layout_height="?attr/actionBarSize"
         android:background="@color/bg_deep"
         app:menu="@menu/main_menu"
-        app:title="@string/app_name"
+        app:title="@string/toolbar_title"
         app:titleTextColor="@color/text_primary" />
 
     <FrameLayout
@@ -175,7 +175,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/main_pick"
+            android:text="@string/bottom_pick"
             app:icon="@drawable/ic_action_pick"
             app:iconGravity="textTop"
             app:iconSize="22dp" />
@@ -186,7 +186,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/main_capture"
+            android:text="@string/bottom_capture"
             app:icon="@drawable/ic_action_camera"
             app:iconGravity="textTop"
             app:iconSize="22dp" />
@@ -197,7 +197,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/main_import"
+            android:text="@string/bottom_import"
             app:icon="@drawable/ic_action_import"
             app:iconGravity="textTop"
             app:iconSize="22dp" />
@@ -208,7 +208,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/main_batch"
+            android:text="@string/bottom_batch"
             app:icon="@drawable/ic_action_batch"
             app:iconGravity="textTop"
             app:iconSize="22dp" />
@@ -219,7 +219,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/main_save_png"
+            android:text="@string/bottom_save"
             app:icon="@drawable/ic_action_save"
             app:iconGravity="textTop"
             app:iconSize="22dp" />
@@ -230,7 +230,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/main_share"
+            android:text="@string/bottom_share"
             app:icon="@drawable/ic_action_share"
             app:iconGravity="textTop"
             app:iconSize="22dp" />

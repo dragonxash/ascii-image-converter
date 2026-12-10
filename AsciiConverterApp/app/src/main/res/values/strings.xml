@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ASCII 图片转换器</string>
+    <!-- Toolbar 上显示的名字：右侧有两个图标 + 溢出菜单，标题太长会被截成省略号 -->
+    <string name="toolbar_title">ASCII 转换器</string>
 
     <!-- 主界面 -->
     <string name="main_empty_title">还没有图片</string>
@@ -13,6 +15,13 @@
     <string name="main_save_txt">存文本</string>
     <string name="main_copy">复制</string>
     <string name="main_share">分享</string>
+    <!-- 底部操作栏专用短标签：每格只有约 66dp，长文案会被挤到换行 -->
+    <string name="bottom_pick">选图</string>
+    <string name="bottom_capture">拍照</string>
+    <string name="bottom_import">导入</string>
+    <string name="bottom_batch">批量</string>
+    <string name="bottom_save">存图</string>
+    <string name="bottom_share">分享</string>
     <string name="main_settings">样式</string>
     <string name="main_about">关于</string>
     <string name="main_last_error">查看上次错误</string>

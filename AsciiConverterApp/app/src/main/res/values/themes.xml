@@ -30,6 +30,10 @@
         <item name="iconGravity">textTop</item>
         <item name="iconPadding">0dp</item>
         <item name="android:textSize">11sp</item>
+        <!-- 每格只有约 66dp：默认 12dp 的左右内边距会把 5 个日文字符挤到换行 -->
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:maxLines">1</item>
         <item name="android:paddingTop">6dp</item>
         <item name="android:paddingBottom">6dp</item>
         <item name="android:insetTop">0dp</item>

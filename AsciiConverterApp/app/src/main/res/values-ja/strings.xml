@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ASCII 画像コンバーター</string>
+    <!-- ツールバー側の表示名：アイコン2つとメニューで幅が狭いため短くする -->
+    <string name="toolbar_title">ASCII 変換</string>
 
     <!-- メイン画面 -->
     <string name="main_empty_title">まだ画像がありません</string>
@@ -13,6 +15,13 @@
     <string name="main_save_txt">テキストを保存</string>
     <string name="main_copy">コピー</string>
     <string name="main_share">共有</string>
+    <!-- 下部アクションバー用の短いラベル：1枠約66dp、長いと改行される -->
+    <string name="bottom_pick">選択</string>
+    <string name="bottom_capture">撮影</string>
+    <string name="bottom_import">読込</string>
+    <string name="bottom_batch">一括</string>
+    <string name="bottom_save">保存</string>
+    <string name="bottom_share">共有</string>
     <string name="main_settings">スタイル</string>
     <string name="main_about">このアプリについて</string>
     <string name="main_last_error">前回のエラー</string>

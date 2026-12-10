@@ -537,7 +537,10 @@ class MainActivity : BaseActivity() {
                 // 存储值本来就是中文、界面却还是英文（系统 per-app language 静默失败），
                 // 那时候点「中文」会被判成"没变化"，什么都不做——本次要修的就是这个。
                 AppLanguage.save(this, picked)
-                toast(getString(R.string.lang_changed))
+                // 语言切换要到界面重建后才生效：此刻 this 的 resources 还是旧语言，
+                // 直接 getString 会弹出「上一档语言」的提示（中→日显示中文）。
+                // 用目标语言包一层 Context 取文案，Toast 与重建后的界面一致。
+                toast(AppLanguage.wrap(this, picked).getString(R.string.lang_changed))
                 ensureLanguageApplied()
             }
             .setNegativeButton(R.string.action_cancel, null)

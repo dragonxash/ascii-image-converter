@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ASCII Image Converter</string>
+    <!-- Toolbar title: two action icons plus overflow leave little room; keep it short -->
+    <string name="toolbar_title">ASCII Converter</string>
 
     <!-- Main -->
     <string name="main_empty_title">No image yet</string>
@@ -13,6 +15,13 @@
     <string name="main_save_txt">Text</string>
     <string name="main_copy">Copy</string>
     <string name="main_share">Share</string>
+    <!-- Bottom action bar labels: ~66dp per cell, long labels wrap -->
+    <string name="bottom_pick">Pick</string>
+    <string name="bottom_capture">Camera</string>
+    <string name="bottom_import">Import</string>
+    <string name="bottom_batch">Batch</string>
+    <string name="bottom_save">Save</string>
+    <string name="bottom_share">Share</string>
     <string name="main_settings">Style</string>
     <string name="main_about">About</string>
     <string name="main_last_error">Last error</string>
