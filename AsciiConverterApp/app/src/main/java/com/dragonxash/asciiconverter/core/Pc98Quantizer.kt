@@ -1,29 +1,7 @@
 package com.dragonxash.asciiconverter.core
 
 import android.graphics.Color
-import androidx.annotation.StringRes
-import com.dragonxash.asciiconverter.R
 import kotlin.math.abs
-import kotlin.math.sqrt
-
-/**
- * 抖动方式（dithering）——用有限几种颜色的**点阵组合**去糊出中间色。
- *
- * 16 色能直接画出来的颜色只有 16 种，像渐变色这种"中间色"按理画不出来。
- * 抖动的办法是：相邻格子轮流用两种颜色，隔远看合成出中间色——就是老杂志
- * 印刷网点那套把戏，也是 PC-98 时代表现渐变的标准手段。
- */
-enum class DitherMode(@param:StringRes val titleRes: Int) {
-
-    /** 不抖动，每格直接取最接近的颜色。色块感最强。 */
-    None(R.string.dither_none),
-
-    /** 有序抖动（Bayer 8×8 网点）。颗粒规则、稳定，最像当年的印刷网点。 */
-    Ordered(R.string.dither_ordered),
-
-    /** 误差扩散（Floyd–Steinberg）。渐变最平滑，代价是多了点噪。 */
-    Diffuse(R.string.dither_diffuse)
-}
 
 /**
  * PC-98 画风的量化与抖动。
@@ -51,18 +29,6 @@ object Pc98Quantizer {
 
     /** [snappedColorCount] 数到几种就停，够排序用了。 */
     private const val DISTINCT_PROBE_CAP = 8
-
-    /** 标准 Bayer 8×8 阈值矩阵，取值 0..63。 */
-    private val BAYER_8 = intArrayOf(
-        0, 32, 8, 40, 2, 34, 10, 42,
-        48, 16, 56, 24, 50, 18, 58, 26,
-        12, 44, 4, 36, 14, 46, 6, 38,
-        60, 28, 52, 20, 62, 30, 54, 22,
-        3, 35, 11, 43, 1, 33, 9, 41,
-        51, 19, 59, 27, 49, 17, 57, 25,
-        15, 47, 7, 39, 13, 45, 5, 37,
-        63, 31, 55, 23, 61, 29, 53, 21
-    )
 
     // region 量化
 
@@ -240,6 +206,8 @@ object Pc98Quantizer {
     /**
      * 把每个格子映射到调色板上，必要时抖动。
      *
+     * 具体算法全部委托给 [DitherAlgorithms]；这里只保留调色板入口。
+     *
      * @param colors 逐格的原始颜色（长度 = columns × rows）
      * @param palette [quantize] 或用户手选的 16 色
      * @return 映射后的颜色，长度同 [colors]
@@ -250,141 +218,7 @@ object Pc98Quantizer {
         rows: Int,
         palette: IntArray,
         mode: DitherMode
-    ): IntArray {
-        if (palette.isEmpty()) {
-            return colors
-        }
-        return when (mode) {
-            DitherMode.None -> IntArray(colors.size) { nearestIn(palette, colors[it]) }
-            DitherMode.Ordered -> orderedDither(colors, columns, rows, palette)
-            DitherMode.Diffuse -> diffuseDither(colors, columns, rows, palette)
-        }
-    }
-
-    /**
-     * 有序抖动：按 Bayer 网点给每格加一个固定的偏移再找最近色。
-     *
-     * 偏移幅度取「调色板内相邻两色的平均距离」——太小球没效果，太大整张图会糊。
-     * 用调色板自己的间距来定幅度，换任何一套 16 色都能自适应。
-     */
-    private fun orderedDither(
-        colors: IntArray,
-        columns: Int,
-        rows: Int,
-        palette: IntArray
-    ): IntArray {
-        val amplitude = neighbourSpacing(palette)
-        val out = IntArray(colors.size)
-        for (row in 0 until rows) {
-            for (column in 0 until columns) {
-                val index = row * columns + column
-                // Bayer 取值 0..63 → 归一化到 -0.5 .. +0.5
-                val threshold = (BAYER_8[(row % 8) * 8 + (column % 8)] + 0.5f) / 64.0f - 0.5f
-                val shift = threshold * amplitude
-                val color = colors[index]
-                val adjusted = Color.rgb(
-                    clamp(Color.red(color) + shift),
-                    clamp(Color.green(color) + shift),
-                    clamp(Color.blue(color) + shift)
-                )
-                out[index] = nearestIn(palette, adjusted)
-            }
-        }
-        return out
-    }
-
-    /**
-     * 误差扩散（Floyd–Steinberg）：把"这一格本来想显示的颜色"与"实际给的颜色"
-     * 之间的差，按权重摊给右边和下一行的邻居，让渐变过渡得更自然。
-     *
-     * 权重沿用经典的那组：右 7/16、左下 3/16、下 5/16、右下 1/16。
-     */
-    private fun diffuseDither(
-        colors: IntArray,
-        columns: Int,
-        rows: Int,
-        palette: IntArray
-    ): IntArray {
-        val out = IntArray(colors.size)
-        // 用浮点缓冲，误差要能带上小数，不然会被截断抹平
-        val buffer = FloatArray(colors.size * 3)
-        for (i in colors.indices) {
-            buffer[i * 3] = Color.red(colors[i]).toFloat()
-            buffer[i * 3 + 1] = Color.green(colors[i]).toFloat()
-            buffer[i * 3 + 2] = Color.blue(colors[i]).toFloat()
-        }
-
-        for (row in 0 until rows) {
-            for (column in 0 until columns) {
-                val index = row * columns + column
-                val base = index * 3
-                val want = Color.rgb(
-                    clamp(buffer[base]),
-                    clamp(buffer[base + 1]),
-                    clamp(buffer[base + 2])
-                )
-                val got = nearestIn(palette, want)
-                out[index] = got
-                val errR = Color.red(want) - Color.red(got)
-                val errG = Color.green(want) - Color.green(got)
-                val errB = Color.blue(want) - Color.blue(got)
-                spread(buffer, columns, rows, column + 1, row, errR, errG, errB, 7f / 16f)
-                spread(buffer, columns, rows, column - 1, row + 1, errR, errG, errB, 3f / 16f)
-                spread(buffer, columns, rows, column, row + 1, errR, errG, errB, 5f / 16f)
-                spread(buffer, columns, rows, column + 1, row + 1, errR, errG, errB, 1f / 16f)
-            }
-        }
-        return out
-    }
-
-    private fun spread(
-        buffer: FloatArray,
-        columns: Int,
-        rows: Int,
-        column: Int,
-        row: Int,
-        errR: Int,
-        errG: Int,
-        errB: Int,
-        weight: Float
-    ) {
-        if (column < 0 || column >= columns || row < 0 || row >= rows) {
-            return
-        }
-        val base = (row * columns + column) * 3
-        buffer[base] += errR * weight
-        buffer[base + 1] += errG * weight
-        buffer[base + 2] += errB * weight
-    }
-
-    /** @return 调色板里每个色到"最近另一个色"的平均距离（按通道平均）。 */
-    private fun neighbourSpacing(palette: IntArray): Float {
-        if (palette.size < 2) {
-            return 0f
-        }
-        var total = 0f
-        for (i in palette.indices) {
-            var best = Float.MAX_VALUE
-            for (j in palette.indices) {
-                if (i == j) {
-                    continue
-                }
-                val dr = Color.red(palette[i]) - Color.red(palette[j])
-                val dg = Color.green(palette[i]) - Color.green(palette[j])
-                val db = Color.blue(palette[i]) - Color.blue(palette[j])
-                // 欧氏距离换算成"每通道平均"的量级，好和 0..255 的偏移对齐
-                val d = sqrt((dr * dr + dg * dg + db * db).toFloat()) / sqrt(3f)
-                if (d < best) {
-                    best = d
-                }
-            }
-            total += best
-        }
-        // 取一半：网点偏移在 ±半步长时，正好能跨到相邻那一色
-        return total / palette.size * 0.5f
-    }
-
-    private fun clamp(value: Float): Int = value.toInt().coerceIn(0, 255)
+    ): IntArray = DitherAlgorithms.apply(colors, columns, rows, palette, mode)
 
     // endregion
 

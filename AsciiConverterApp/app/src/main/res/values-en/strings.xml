@@ -137,8 +137,22 @@
 
     <!-- About -->
     <string name="about_title">About</string>
-    <string name="about_message">ASCII Image Converter v%1$s\n\nThe image is scaled down to a character grid, every cell is mapped to one of 92 characters by its BT.601 luma, then drawn cell by cell. Color fill, char reverse and color reverse are all adjustable.\n\nThe result can be saved as PNG or TXT, copied or shared.\n\nEverything runs on device, nothing is uploaded.</string>
+    <string name="about_message">ASCII Image Converter v%1$s\n\nThe image is scaled down to a character grid, every cell is mapped to one of 92 characters by its BT.601 luma, then drawn cell by cell. Color fill, char reverse and color reverse are all adjustable.\n\nThe result can be saved as PNG or TXT, copied or shared.\n\nConversion is fully on-device; no image is ever uploaded. It only goes online once if you enable "Check for updates".</string>
     <string name="about_ok">Got it</string>
+    <string name="about_source">Source code: %1$s</string>
+    <string name="about_open_source">Open source page</string>
+
+    <!-- Update check -->
+    <string name="menu_check_update">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_available_title">New version available</string>
+    <string name="update_available_message">Current: %1$s\nLatest: %2$s\n\n%3$s</string>
+    <string name="update_none">Already up to date (%1$s)</string>
+    <string name="update_failed">Check failed. Try again later or visit the releases page</string>
+    <string name="update_open">Download</string>
+    <string name="update_switch_on">Startup check enabled</string>
+    <string name="update_switch_off">Startup check disabled</string>
+    <string name="update_hint">When enabled, checks for a new version once at startup. Disabled means no network access at all.</string>
 
     <!-- Error diagnostics -->
     <string name="error_title">%1$s failed</string>
@@ -170,15 +184,53 @@
 
     <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>
+
+    <!-- Mod (1.6.3): swap charset / color algorithm, importable via .json -->
+    <string name="mod_title">ASCII Mod</string>
+    <string name="mod_off">Off (default)</string>
+    <string name="mod_off_toast">Mod turned off</string>
+    <string name="mod_on_toast">Enabled: %1$s</string>
+    <string name="mod_builtin_rainbow">Rainbow</string>
+    <string name="mod_builtin_chinese">Chinese charset</string>
+    <string name="mod_import">Import .json…</string>
+    <string name="mod_manage">Manage imported</string>
+    <string name="mod_manage_title">Delete an imported mod</string>
+    <string name="mod_manage_empty">No mods imported yet</string>
+    <string name="mod_removed">Deleted: %1$s</string>
+    <string name="mod_import_fail">Import failed: %1$s</string>
+    <string name="mod_err_read">Cannot read the file</string>
+    <string name="mod_err_format">Not a valid mod file</string>
     <!-- PC-98 look (1.4.0) -->
     <string name="preset_pc98">PC-98</string>
+    <string name="preset_fullcolor">Full-color blocks</string>
     <string name="dither_none">No dither</string>
     <string name="dither_ordered">Ordered</string>
     <string name="dither_diffuse">Error diffusion</string>
+
+    <!-- Four dither families + algorithms (1.6.2): long-press a family button -->
+    <string name="dither_family_none">No dithering</string>
+    <string name="dither_family_ordered">Ordered</string>
+    <string name="dither_family_diffuse">Error diffusion</string>
+    <string name="dither_family_noise">Noise</string>
+    <string name="dither_bayer2">Bayer 2×2</string>
+    <string name="dither_bayer4">Bayer 4×4</string>
+    <string name="dither_bayer16">Bayer 16×16</string>
+    <string name="dither_clustered">Clustered dots</string>
+    <string name="dither_atkinson">Atkinson</string>
+    <string name="dither_stucki">Stucki</string>
+    <string name="dither_burkes">Burkes</string>
+    <string name="dither_sierra_lite">Sierra Lite</string>
+    <string name="dither_jjn">Jarvis–Judice–Ninke</string>
+    <string name="dither_blue">Blue noise</string>
+    <string name="dither_white">White noise</string>
+    <!-- Family button text: family name plus current algorithm; long-press to pick -->
+    <string name="dither_chip_label">%1$s · %2$s</string>
+    <string name="dither_pick_algo">Pick algorithm</string>
+
     <string name="settings_pc98">PC-98 look</string>
     <string name="settings_pc98_desc">Snap to 16 colors (4096-color bank, 4 bits per channel)</string>
     <string name="settings_dither">Mid-tones</string>
-    <string name="settings_dither_desc">Colors 16 can\'t show are faked with dot patterns</string>
+    <string name="settings_dither_desc">Colors 16 can\'t show are faked with dot patterns. Long-press a button to pick other algorithms in that family</string>
     <string name="settings_palette">Palette</string>
     <string name="settings_palette_desc">Pick your own 16 colors, or read them from the image</string>
     <string name="palette_title">PC-98 palette</string>

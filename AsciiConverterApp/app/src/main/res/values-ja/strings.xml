@@ -139,8 +139,22 @@
 
     <!-- このアプリについて -->
     <string name="about_title">このアプリについて</string>
-    <string name="about_message">ASCII 画像コンバーター v%1$s\n\n写真をアスキーアートに変換します。画像を文字グリッドに縮小し、各セルを BT.601 の輝度で 92 段階の文字表に割り当てて、1 セルずつ描画します。カラー塗り、文字の反転、色の反転を調整できます。\n\n結果は PNG 画像や TXT テキストとして保存でき、コピーや共有もできます。\n\nすべて端末内で処理します。通信も、画像のアップロードも行いません。</string>
+    <string name="about_message">ASCII 画像コンバーター v%1$s\n\n写真をアスキーアートに変換します。画像を文字グリッドに縮小し、各セルを BT.601 の輝度で 92 段階の文字表に割り当てて、1 セルずつ描画します。カラー塗り、文字の反転、色の反転を調整できます。\n\n結果は PNG 画像や TXT テキストとして保存でき、コピーや共有もできます。\n\n変換はすべて端末内で行い、画像はアップロードしません。「更新を確認」を有効にしたときだけ通信します。</string>
     <string name="about_ok">了解</string>
+    <string name="about_source">ソースコード：%1$s</string>
+    <string name="about_open_source">ソースページを開く</string>
+
+    <!-- 更新確認 -->
+    <string name="menu_check_update">更新を確認</string>
+    <string name="update_checking">更新を確認しています…</string>
+    <string name="update_available_title">新しいバージョンがあります</string>
+    <string name="update_available_message">現在のバージョン：%1$s\n最新バージョン：%2$s\n\n%3$s</string>
+    <string name="update_none">最新バージョンです（%1$s）</string>
+    <string name="update_failed">確認できませんでした。しばらくしてから再度お試しください</string>
+    <string name="update_open">ダウンロードへ</string>
+    <string name="update_switch_on">起動時の確認を有効にしました</string>
+    <string name="update_switch_off">起動時の確認を無効にしました</string>
+    <string name="update_hint">有効にすると起動時に一度だけ更新を確認します。無効なら通信は行いません。</string>
 
     <!-- エラー診断 -->
     <string name="error_title">%1$s でエラー</string>
@@ -172,15 +186,53 @@
 
     <string name="action_close">閉じる</string>
     <string name="action_cancel">キャンセル</string>
+
+    <!-- Mod (1.6.3): 文字表 / カラーアルゴリズムを差し替え、.json で読み込み可 -->
+    <string name="mod_title">アスキーアート Mod</string>
+    <string name="mod_off">オフ（標準）</string>
+    <string name="mod_off_toast">Mod をオフにしました</string>
+    <string name="mod_on_toast">有効：%1$s</string>
+    <string name="mod_builtin_rainbow">レインボー</string>
+    <string name="mod_builtin_chinese">漢字文字表</string>
+    <string name="mod_import">.json を読み込む…</string>
+    <string name="mod_manage">読み込み済みを管理</string>
+    <string name="mod_manage_title">読み込み済み Mod を削除</string>
+    <string name="mod_manage_empty">読み込み済みの Mod はありません</string>
+    <string name="mod_removed">削除：%1$s</string>
+    <string name="mod_import_fail">読み込み失敗：%1$s</string>
+    <string name="mod_err_read">ファイルを読み込めません</string>
+    <string name="mod_err_format">有効な mod ファイルではありません</string>
     <!-- PC-98 風（1.4.0） -->
     <string name="preset_pc98">PC-98</string>
+    <string name="preset_fullcolor">フルカラーブロック</string>
     <string name="dither_none">ディザなし</string>
     <string name="dither_ordered">網点ディザ</string>
     <string name="dither_diffuse">誤差拡散</string>
+
+    <!-- 4つのディザ族とアルゴリズム（1.6.2）：族ボタンを長押しして選択 -->
+    <string name="dither_family_none">ディザなし</string>
+    <string name="dither_family_ordered">順序ディザ</string>
+    <string name="dither_family_diffuse">誤差拡散</string>
+    <string name="dither_family_noise">ノイズディザ</string>
+    <string name="dither_bayer2">Bayer 2×2</string>
+    <string name="dither_bayer4">Bayer 4×4</string>
+    <string name="dither_bayer16">Bayer 16×16</string>
+    <string name="dither_clustered">集点ハーフトーン</string>
+    <string name="dither_atkinson">Atkinson</string>
+    <string name="dither_stucki">Stucki</string>
+    <string name="dither_burkes">Burkes</string>
+    <string name="dither_sierra_lite">Sierra Lite</string>
+    <string name="dither_jjn">Jarvis–Judice–Ninke</string>
+    <string name="dither_blue">ブルーノイズ</string>
+    <string name="dither_white">ホワイトノイズ</string>
+    <!-- 族ボタンの表示：族名＋現在のアルゴリズム。長押しで選択 -->
+    <string name="dither_chip_label">%1$s · %2$s</string>
+    <string name="dither_pick_algo">アルゴリズムを選択</string>
+
     <string name="settings_pc98">PC-98 風</string>
     <string name="settings_pc98_desc">16 色に圧縮します（4096 色パレット、各チャンネル 4 bit）</string>
     <string name="settings_dither">中間色の処理</string>
-    <string name="settings_dither_desc">16 色では出せない色を、ドットの組み合わせで表現します</string>
+    <string name="settings_dither_desc">16 色では出せない色を、ドットの組み合わせで表現します。ボタンを長押しすると同じ族の他のアルゴリズムを選べます</string>
     <string name="settings_palette">パレット</string>
     <string name="settings_palette_desc">16 色を自分で選べます。選ばなければ画像から自動で取得します</string>
     <string name="palette_title">PC-98 パレット</string>

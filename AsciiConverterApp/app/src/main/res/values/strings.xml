@@ -139,8 +139,22 @@
 
     <!-- 关于 -->
     <string name="about_title">关于</string>
-    <string name="about_message">ASCII 图片转换器 v%1$s\n\n把照片转成字符画：图片先缩成字符网格，每格按 BT.601 亮度查 92 级字符表，再逐格绘制。颜色填充、字符反转、颜色反转都可以调。\n\n结果能存成 PNG 图片或 TXT 文本，也能直接复制、分享。\n\n纯本地处理，不联网、不上传任何图片。</string>
+    <string name="about_message">ASCII 图片转换器 v%1$s\n\n把照片转成字符画：图片先缩成字符网格，每格按 BT.601 亮度查 92 级字符表，再逐格绘制。颜色填充、字符反转、颜色反转都可以调。\n\n结果能存成 PNG 图片或 TXT 文本，也能直接复制、分享。\n\n转换全程本地，不上传任何图片。只有你开启「检测更新」时才会联网查一次版本。</string>
     <string name="about_ok">知道了</string>
+    <string name="about_source">项目源码：%1$s</string>
+    <string name="about_open_source">打开源码页</string>
+
+    <!-- 检测更新 -->
+    <string name="menu_check_update">检测更新</string>
+    <string name="update_checking">正在检查更新…</string>
+    <string name="update_available_title">发现新版本</string>
+    <string name="update_available_message">当前版本：%1$s\n最新版本：%2$s\n\n%3$s</string>
+    <string name="update_none">已是最新版本（%1$s）</string>
+    <string name="update_failed">检查失败，请稍后再试或手动前往发布页</string>
+    <string name="update_open">前往下载</string>
+    <string name="update_switch_on">已开启启动检测</string>
+    <string name="update_switch_off">已关闭启动检测</string>
+    <string name="update_hint">开启后每次启动会检查一次新版本；关闭则完全不联网。</string>
 
     <!-- 错误诊断 -->
     <string name="error_title">%1$s 出错</string>
@@ -172,15 +186,53 @@
 
     <string name="action_close">关闭</string>
     <string name="action_cancel">取消</string>
+
+    <!-- Mod（1.6.3）：换字符表 / 换颜色算法，可导入 .json -->
+    <string name="mod_title">字符画 Mod</string>
+    <string name="mod_off">关闭（默认）</string>
+    <string name="mod_off_toast">已关闭 Mod</string>
+    <string name="mod_on_toast">已启用：%1$s</string>
+    <string name="mod_builtin_rainbow">彩虹色</string>
+    <string name="mod_builtin_chinese">中文字符表</string>
+    <string name="mod_import">导入 .json…</string>
+    <string name="mod_manage">管理已导入</string>
+    <string name="mod_manage_title">删除已导入的 Mod</string>
+    <string name="mod_manage_empty">还没有导入过 Mod</string>
+    <string name="mod_removed">已删除：%1$s</string>
+    <string name="mod_import_fail">导入失败：%1$s</string>
+    <string name="mod_err_read">读不到文件</string>
+    <string name="mod_err_format">不是合法的 mod 文件</string>
     <!-- PC-98 画风（1.4.0） -->
     <string name="preset_pc98">PC-98</string>
+    <string name="preset_fullcolor">全彩色块</string>
     <string name="dither_none">不抖动</string>
     <string name="dither_ordered">网点抖动</string>
     <string name="dither_diffuse">误差扩散</string>
+
+    <!-- 抖动四族 + 族内算法（1.6.2）：长按族按钮选算法 -->
+    <string name="dither_family_none">不抖动</string>
+    <string name="dither_family_ordered">有序抖动</string>
+    <string name="dither_family_diffuse">误差扩散</string>
+    <string name="dither_family_noise">噪声抖动</string>
+    <string name="dither_bayer2">Bayer 2×2</string>
+    <string name="dither_bayer4">Bayer 4×4</string>
+    <string name="dither_bayer16">Bayer 16×16</string>
+    <string name="dither_clustered">聚点半色调</string>
+    <string name="dither_atkinson">Atkinson</string>
+    <string name="dither_stucki">Stucki</string>
+    <string name="dither_burkes">Burkes</string>
+    <string name="dither_sierra_lite">Sierra Lite</string>
+    <string name="dither_jjn">Jarvis–Judice–Ninke</string>
+    <string name="dither_blue">蓝噪声</string>
+    <string name="dither_white">白噪声</string>
+    <!-- 族按钮上显示：族名 + 当前算法名；长按弹出族内算法菜单 -->
+    <string name="dither_chip_label">%1$s · %2$s</string>
+    <string name="dither_pick_algo">选择算法</string>
+
     <string name="settings_pc98">PC-98 画风</string>
     <string name="settings_pc98_desc">压到 16 色（4096 色板，每通道 4 bit）</string>
     <string name="settings_dither">中间色处理</string>
-    <string name="settings_dither_desc">16 色画不出的颜色，用点阵组合糊出来</string>
+    <string name="settings_dither_desc">16 色画不出的颜色，用点阵组合糊出来。长按按钮可选择该族的其他算法</string>
     <string name="settings_palette">调色板</string>
     <string name="settings_palette_desc">16 色能自己挑，不挑就按画面自动取</string>
     <string name="palette_title">PC-98 调色板</string>

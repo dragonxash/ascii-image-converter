@@ -33,17 +33,20 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.dragonxash.asciiconverter.core.AnsiText
 import com.dragonxash.asciiconverter.core.AnsiTextFormat
 import com.dragonxash.asciiconverter.core.AppLanguage
 import com.dragonxash.asciiconverter.core.AppPrefs
+import com.dragonxash.asciiconverter.core.AsciiMod
 import com.dragonxash.asciiconverter.core.AsciiArtConverter
 import com.dragonxash.asciiconverter.core.AsciiArtExporter
 import com.dragonxash.asciiconverter.core.AsciiArtOptions
 import com.dragonxash.asciiconverter.core.AsciiArtResult
 import com.dragonxash.asciiconverter.core.Diagnostics
+import com.dragonxash.asciiconverter.core.DitherFamily
 import com.dragonxash.asciiconverter.core.DitherMode
 import com.dragonxash.asciiconverter.core.OutputFormat
 import com.dragonxash.asciiconverter.core.Pc98Quantizer
@@ -51,6 +54,7 @@ import com.dragonxash.asciiconverter.core.PictureDecoder
 import com.dragonxash.asciiconverter.core.Preset
 import com.dragonxash.asciiconverter.core.SourceCache
 import com.dragonxash.asciiconverter.core.TextSource
+import com.dragonxash.asciiconverter.core.UpdateChecker
 import com.dragonxash.asciiconverter.databinding.ActivityMainBinding
 import com.dragonxash.asciiconverter.databinding.DialogImportTextBinding
 import com.dragonxash.asciiconverter.databinding.DialogPaletteBinding
@@ -124,8 +128,13 @@ class MainActivity : BaseActivity() {
     private var syncingChips = false
     private var syncingSheet = false
 
-    /** 「中间色处理」的三个标签，切选项时要在它们之间同步选中状态。 */
-    private val ditherChips = mutableMapOf<DitherMode, Chip>()
+    /** 「中间色处理」的四个族按钮，切算法时要在它们之间同步选中状态。 */
+    private val ditherChips = mutableMapOf<DitherFamily, Chip>()
+
+    /** 每个族当前选中的算法（长按菜单改的就是它）。 */
+    private val ditherChoice = mutableMapOf<DitherFamily, DitherMode>().apply {
+        DitherFamily.entries.forEach { put(it, it.representative) }
+    }
 
     /** 「输出图片格式」的三个标签，同上。 */
     private val outputFormatChips = mutableMapOf<OutputFormat, Chip>()
@@ -209,6 +218,15 @@ class MainActivity : BaseActivity() {
                 )
             }
             loadTxtIntoImportSheet(uri)
+        }
+    }
+
+    /** 导入 .json mod。解析成功即加入列表并选中。 */
+    private val openModLauncher = registerForActivityResult(
+        PersistableOpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            importModFromUri(uri)
         }
     }
 
@@ -317,12 +335,17 @@ class MainActivity : BaseActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         textFormat = AppPrefs.textFormat(this)
+        options = options.copy(mod = AppPrefs.selectedMod(this))
         bindViews()
         // 切换语言会让界面重建，重建时把之前选的图和参数接回来
         if (savedInstanceState != null) {
             restoreState(savedInstanceState)
         } else {
             handleIntent(intent)
+        }
+        // 用户开了「启动检测」才联网；切语言重建时不重复检查
+        if (savedInstanceState == null && AppPrefs.checkUpdateOnStart(this)) {
+            performUpdateCheck(showResult = false)
         }
     }
 
@@ -392,7 +415,7 @@ class MainActivity : BaseActivity() {
             blocksOnly = state.getBoolean(KEY_BLOCKS_ONLY, options.blocksOnly),
             pc98Palette = state.getBoolean(KEY_PC98, options.pc98Palette),
             dither = state.getString(KEY_DITHER)
-                ?.let { name -> DitherMode.entries.firstOrNull { it.name == name } }
+                ?.let { DitherMode.fromStoredName(it) }
                 ?: options.dither,
             customPalette = state.getIntArray(KEY_PALETTE)?.toList(),
             textAspectRatio = state.getFloat(KEY_TEXT_ASPECT, options.textAspectRatio)
@@ -426,6 +449,8 @@ class MainActivity : BaseActivity() {
     // region 入口与操作
 
     private fun bindViews() {
+        // app:menu 静态加载完就能拿到菜单，设置「检测更新」的初始勾选态
+        syncCheckUpdateMenuItem(binding.toolBar.menu)
         binding.toolBar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_style -> {
@@ -443,6 +468,11 @@ class MainActivity : BaseActivity() {
                     true
                 }
 
+                R.id.action_mod -> {
+                    showModDialog()
+                    true
+                }
+
                 R.id.action_language -> {
                     showLanguageDialog()
                     true
@@ -455,6 +485,11 @@ class MainActivity : BaseActivity() {
 
                 R.id.action_about -> {
                     showAbout()
+                    true
+                }
+
+                R.id.action_check_update -> {
+                    toggleCheckUpdate(item)
                     true
                 }
 
@@ -545,6 +580,104 @@ class MainActivity : BaseActivity() {
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
+    }
+
+    /**
+     * Mod 选择面板：内置 + 用户导入的 mod，单选；另可从文件导入 .json。
+     *
+     * 选一项就立刻持久化并重新转换。mod 是正交参数，切换预设不会丢。
+     */
+    private fun showModDialog() {
+        val imported = AppPrefs.importedMods(this)
+        // first = null 表示「关闭」，后面依次是内置、已导入
+        val mods: List<AsciiMod?> = listOf(null) + AsciiMod.builtIn + imported
+        val labels = mods.map { mod ->
+            when (mod) {
+                null -> getString(R.string.mod_off)
+                else -> mod.labelRes?.let(::getString) ?: mod.name
+            }
+        }.toTypedArray()
+        val current = AppPrefs.selectedMod(this)?.let { sel ->
+            mods.indexOfFirst { it?.id == sel.id }
+        }?.coerceAtLeast(0) ?: 0
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.mod_title)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                val picked = mods[which]
+                applyMod(picked)
+                dialog.dismiss()
+            }
+            .setPositiveButton(R.string.mod_import) { _, _ ->
+                openModLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .setNeutralButton(R.string.mod_manage) { _, _ ->
+                showModManageDialog(imported)
+            }
+            .show()
+    }
+
+    /** 管理已导入的 mod：可删除。 */
+    private fun showModManageDialog(imported: List<AsciiMod>) {
+        if (imported.isEmpty()) {
+            toast(getString(R.string.mod_manage_empty))
+            return
+        }
+        val labels = imported.map { it.labelRes?.let(::getString) ?: it.name }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.mod_manage_title)
+            .setItems(labels) { _, which ->
+                val removed = imported[which]
+                val remain = imported.filter { it.id != removed.id }
+                AppPrefs.setImportedMods(this, remain)
+                // 删掉的正是当前选中项 → 回到「关闭」
+                if (AppPrefs.selectedMod(this)?.id == removed.id) {
+                    applyMod(null)
+                }
+                toast(getString(R.string.mod_removed, removed.labelRes?.let(::getString) ?: removed.name))
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    /** 应用（或关闭）一个 mod：持久化 + 注入 options + 重转。 */
+    private fun applyMod(mod: AsciiMod?) {
+        AppPrefs.setSelectedMod(this, mod)
+        updateOptions { it.copy(mod = mod) }
+        toast(
+            if (mod == null) {
+                getString(R.string.mod_off_toast)
+            } else {
+                getString(R.string.mod_on_toast, mod.labelRes?.let(::getString) ?: mod.name)
+            }
+        )
+    }
+
+    /** 从 .json 读取并导入一个 mod；坏文件给出可读错误，不崩。 */
+    private fun importModFromUri(uri: Uri) {
+        lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching { TextSource.readTextFile(applicationContext, uri) }.getOrNull()
+            }
+            if (text == null) {
+                toast(getString(R.string.mod_import_fail, getString(R.string.mod_err_read)))
+                return@launch
+            }
+            val mod = runCatching { AsciiMod.fromJson(text) }
+                .onFailure { reportError(it, getString(R.string.mod_title)) }
+                .getOrNull()
+            if (mod == null) {
+                toast(getString(R.string.mod_import_fail, getString(R.string.mod_err_format)))
+                return@launch
+            }
+            val imported = AppPrefs.importedMods(this@MainActivity).toMutableList()
+            // 同 id 覆盖，避免重复导入累积
+            imported.removeAll { it.id == mod.id }
+            imported.add(mod)
+            AppPrefs.setImportedMods(this@MainActivity, imported)
+            applyMod(mod)
+        }
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -1110,28 +1243,67 @@ class MainActivity : BaseActivity() {
     }
 
     /**
-     * 建「中间色处理」标签。
+     * 建「中间色处理」的四个族按钮。
      *
-     * 直接遍历 [DitherMode] 的枚举项，以后加一种抖动方式不用回来改这里。
+     * 遍历 [DitherFamily] 枚举——以后加一族不用改这里。
+     * 短按 = 选该族代表算法；长按 = 弹出该族算法菜单。
      */
     private fun buildDitherChips(sheetBinding: DialogStyleBinding) {
         sheetBinding.ditherGroup.removeAllViews()
         ditherChips.clear()
-        DitherMode.entries.forEach { mode ->
+        DitherFamily.entries.forEach { family ->
             val chip = Chip(this).apply {
                 id = View.generateViewId()
-                text = getString(mode.titleRes)
                 isCheckable = true
                 isClickable = true
                 setOnClickListener {
                     if (!syncingChips) {
-                        updateOptions { it.copy(dither = mode) }
+                        val algo = ditherChoice[family] ?: family.representative
+                        updateOptions { it.copy(dither = algo) }
                     }
                 }
+                setOnLongClickListener {
+                    if (!syncingChips) {
+                        showDitherMenu(this, family)
+                    }
+                    // 消费掉：长按不该再触发短按
+                    true
+                }
             }
-            ditherChips[mode] = chip
+            ditherChips[family] = chip
             sheetBinding.ditherGroup.addView(chip)
         }
+    }
+
+    /** 长按族按钮：弹出该族算法列表，单选切换。 */
+    private fun showDitherMenu(anchor: Chip, family: DitherFamily) {
+        val algorithms = family.algorithms
+        if (algorithms.size <= 1) {
+            // 「不抖动」只有一个算法，没得选
+            toast(getString(R.string.dither_none))
+            return
+        }
+        val popup = PopupMenu(this, anchor)
+        // 用一个不可点击的菜单项当标题（setHeaderTitle 在当前 Menu 接口上不可用）
+        popup.menu.add(android.view.Menu.NONE, -1, 0, getString(R.string.dither_pick_algo)).isEnabled = false
+        algorithms.forEachIndexed { index, algo ->
+            popup.menu.add(
+                android.view.Menu.NONE,
+                index,
+                android.view.Menu.NONE,
+                getString(algo.titleRes)
+            ).isChecked = algo == (ditherChoice[family] ?: family.representative)
+        }
+        popup.menu.setGroupCheckable(android.view.Menu.NONE, true, true)
+        popup.setOnMenuItemClickListener { item ->
+            val algo = algorithms.getOrNull(item.itemId)
+            if (algo != null && !syncingChips) {
+                ditherChoice[family] = algo
+                updateOptions { it.copy(dither = algo) }
+            }
+            true
+        }
+        popup.show()
     }
 
     /**
@@ -1302,7 +1474,23 @@ class MainActivity : BaseActivity() {
     private fun syncDitherChips(sheetBinding: DialogStyleBinding, current: DitherMode) {
         syncingChips = true
         try {
-            val chip = ditherChips[current]
+            // 记住当前算法，长按菜单下次打开时才知道该勾哪一个
+            ditherChoice[current.family] = current
+            // 更新每个族按钮的标签：族名 · 该族当前算法。
+            // 只有一个算法的族（不抖动）不显示"· 算法"后缀，免得成了"不抖动 · 不抖动"。
+            ditherChips.forEach { (family, chip) ->
+                chip.text = if (family.algorithms.size == 1) {
+                    getString(family.titleRes)
+                } else {
+                    val algo = ditherChoice[family] ?: family.representative
+                    getString(
+                        R.string.dither_chip_label,
+                        getString(family.titleRes),
+                        getString(algo.titleRes)
+                    )
+                }
+            }
+            val chip = ditherChips[current.family]
             if (chip != null) {
                 sheetBinding.ditherGroup.check(chip.id)
             } else {
@@ -1800,10 +1988,86 @@ class MainActivity : BaseActivity() {
                         R.string.about_language,
                         getString(setting.labelRes),
                         actual
-                    )
+                    ) + "\n\n" +
+                    getString(R.string.about_source, UpdateChecker.SOURCE_URL)
             )
             .setPositiveButton(R.string.about_ok, null)
+            .setNeutralButton(R.string.about_open_source) { _, _ ->
+                openUrl(UpdateChecker.SOURCE_URL)
+            }
             .show()
+    }
+
+    /** 用浏览器打开外部链接；没有浏览器时给个提示而不是崩。 */
+    private fun openUrl(url: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            toast(url)
+        }
+    }
+
+    /**
+     * 点「检测更新」菜单项：切换开关状态并持久化。
+     * 开启时立即检测一次并展示结果；关闭时只给个提示，不再联网。
+     */
+    private fun toggleCheckUpdate(item: android.view.MenuItem) {
+        val enabling = !AppPrefs.checkUpdateOnStart(this)
+        AppPrefs.setCheckUpdateOnStart(this, enabling)
+        item.isChecked = enabling
+        toast(getString(if (enabling) R.string.update_switch_on else R.string.update_switch_off))
+        if (enabling) {
+            performUpdateCheck(showResult = true)
+        }
+    }
+
+    /** 初始化菜单里「检测更新」的勾选态。 */
+    private fun syncCheckUpdateMenuItem(menu: android.view.Menu) {
+        menu.findItem(R.id.action_check_update)?.isChecked =
+            AppPrefs.checkUpdateOnStart(this)
+    }
+
+    /**
+     * 真正执行检测。
+     *
+     * @param showResult true = 无论结果都弹窗（手动开启时）；false = 仅发现有新版本才提示（启动自动检测）
+     */
+    private fun performUpdateCheck(showResult: Boolean) {
+        toast(getString(R.string.update_checking))
+        val current = runCatching {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        }.getOrNull() ?: "1.0.0"
+        UpdateChecker.check(this, current) { result ->
+            if (result == null) {
+                if (showResult) {
+                    toast(getString(R.string.update_failed))
+                }
+                return@check
+            }
+            when {
+                result.hasUpdate -> {
+                    val notes = result.notes.trim()
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.update_available_title)
+                        .setMessage(
+                            getString(
+                                R.string.update_available_message,
+                                current,
+                                result.version ?: "?",
+                                notes
+                            )
+                        )
+                        .setPositiveButton(R.string.update_open) { _, _ ->
+                            openUrl(UpdateChecker.RELEASES_URL)
+                        }
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .show()
+                }
+                showResult -> toast(
+                    getString(R.string.update_none, result.version ?: current)
+                )
+            }
+        }
     }
 
     /**

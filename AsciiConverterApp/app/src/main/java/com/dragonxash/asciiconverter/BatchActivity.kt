@@ -115,7 +115,7 @@ class BatchActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        options = readOptions(intent)
+        options = readOptions(intent).copy(mod = AppPrefs.selectedMod(this))
         binding = ActivityBatchBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

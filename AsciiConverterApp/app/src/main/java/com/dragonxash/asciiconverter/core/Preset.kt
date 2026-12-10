@@ -34,6 +34,15 @@ enum class Preset(@param:StringRes val titleRes: Int) {
      */
     Pc98(R.string.preset_pc98),
 
+    /**
+     * 全彩色块马赛克：和 [Pc98] 一样是色块呈现，但**不做 16 色量化**。
+     *
+     * 原图每一格是什么颜色就画什么颜色，中间色也不用抖动去糊——
+     * 相当于降采样成一张高彩马赛克，用来跟 PC-98 的 16 色效果直接对照。
+     * 列数故意和 [Pc98] 保持一致，这样两者只有"限不限色"这一个变量。
+     */
+    FullColor(R.string.preset_fullcolor),
+
     /** 手动调过参数。 */
     Custom(R.string.preset_custom);
 
@@ -128,6 +137,24 @@ enum class Preset(@param:StringRes val titleRes: Int) {
             blocksOnly = true,
             pc98Palette = true,
             dither = DitherMode.Ordered
+        )
+
+        FullColor -> base.copy(
+            // 列数和 PC-98 完全一致，方便两者直接对照
+            charLineWidth = 320,
+            reverseChar = false,
+            reverseColor = false,
+            // blocksOnly 下 colorFillRate 不参与渲染，但设成 1.0 与 Pc98 对齐；
+            // 若用户手动关掉「只保留色块」，仍能得到满填充的彩色字符画
+            colorFillRate = 1.0f,
+            foregroundColor = Color.WHITE,
+            backgroundColor = Color.BLACK,
+            keepImageColor = true,
+            useMonospaceFont = true,
+            blocksOnly = true,
+            // 关键：不压 16 色、不抖动，原图的 24 位色原样保留
+            pc98Palette = false,
+            dither = DitherMode.None
         )
 
         Custom -> base

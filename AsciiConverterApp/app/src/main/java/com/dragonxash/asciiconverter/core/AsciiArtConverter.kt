@@ -422,13 +422,25 @@ object AsciiArtConverter {
         } else {
             cellColors
         }
+        // Mod：彩虹色按亮度取色，覆盖原图色 / 16 色量化结果。
+        // 放在量化之后，保证「彩虹 + PC-98 色块」出来的是彩虹马赛克而非 16 色。
+        if (fixed.mod?.colorMode == AsciiMod.ColorMode.Rainbow) {
+            for (i in 0 until cellCount) {
+                finalColors[i] = spectrumColor(cellLumas[i]) and RGB_MASK
+            }
+            usedPalette = null
+        }
+        // Mod 字符表：算一次有效字符表，交给网格的 charAt 用。
+        // charIndices 存的是 0..91 的下标，和字符表长度一一对应，无需重算亮度映射。
+        val effectiveCharset = fixed.mod?.effectiveCharset(ASCII_CHARS) ?: ASCII_CHARS
         return AsciiArtGrid(
             columns = columns,
             rows = rows,
             charIndices = charIndices,
             cellColors = finalColors,
             cellLumas = cellLumas,
-            palette = usedPalette
+            palette = usedPalette,
+            charTable = effectiveCharset
         )
     }
 
@@ -619,17 +631,22 @@ class AsciiArtGrid internal constructor(
      * 留着它是为了「调色板」面板能拿画面上真实的 16 色当起点——
      * 自动取色出来的那 16 个色，用户看得见才好接着微调。
      */
-    val palette: IntArray? = null
+    val palette: IntArray? = null,
+    /**
+     * 这张网格实际使用的字符表（mod 整表替换 / 单字符替换后的结果）。
+     * 默认就是 92 级灰度表。所有字符输出都走它，mod 才能一处生效、全路径一致。
+     */
+    private val charTable: String = AsciiArtConverter.ASCII_CHARS
 ) {
 
     val cellCount: Int
         get() = charIndices.size
 
     fun charAt(column: Int, row: Int): Char =
-        AsciiArtConverter.ASCII_CHARS[charIndexAt(column, row)]
+        charTable[charIndexAt(column, row)]
 
     fun charIndexAt(column: Int, row: Int): Int =
-        charIndices[row * columns + column].coerceIn(0, AsciiArtConverter.ASCII_CHARS.length - 1)
+        charIndices[row * columns + column].coerceIn(0, charTable.length - 1)
 
     @ColorInt
     fun colorAt(column: Int, row: Int): Int = cellColors[row * columns + column]
@@ -710,7 +727,12 @@ data class AsciiArtOptions(
      */
     val customPalette: List<Int>? = null,
     /** 文本导出的行高比例，见 [AsciiArtConverter.DEFAULT_TEXT_ASPECT_RATIO]。 */
-    val textAspectRatio: Float = AsciiArtConverter.DEFAULT_TEXT_ASPECT_RATIO
+    val textAspectRatio: Float = AsciiArtConverter.DEFAULT_TEXT_ASPECT_RATIO,
+    /**
+     * 叠加的 mod（换字符表 / 换颜色算法）。正交参数：不影响其它样式，也不参与预设匹配。
+     * null 表示不启用任何 mod。
+     */
+    val mod: AsciiMod? = null
 ) {
 
     /** @return 字符宽度的百分比表示（0..100），给滑杆用。 */
