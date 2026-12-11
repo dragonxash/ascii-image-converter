@@ -75,6 +75,9 @@
     <string name="settings_preset">プリセット</string>
     <string name="settings_char_width">文字幅</string>
     <string name="settings_char_width_value">%1$d 列</string>
+    <string name="settings_quick_width_hint">よく使う幅（長押しで変更）</string>
+    <string name="settings_quick_width_value">%1$d 列</string>
+    <string name="input_title_quick_width">よく使う幅 %1$d</string>
     <string name="settings_color_fill">元画像のカラー塗り</string>
     <string name="settings_color_fill_value">%1$d%%</string>
     <string name="settings_char_reverse">文字を反転</string>
@@ -187,6 +190,40 @@
     <string name="action_close">閉じる</string>
     <string name="action_cancel">キャンセル</string>
 
+    <!-- ファイル転送（1.7.0）：噴水 QR、画面→カメラ、任意ファイル -->
+    <string name="qr_title">ファイル転送</string>
+    <string name="qr_hint_idle">ファイルを選んで噴水 QR を表示するか、相手のコードを読み取ります</string>
+    <string name="qr_send">ファイル送信</string>
+    <string name="qr_receive">ファイル受信</string>
+    <string name="qr_pick_hint">ファイルを読み込み中…</string>
+    <string name="qr_scan_hint">QR コードを枠に合わせると自動で読み取ります</string>
+    <string name="qr_progress">受信 %1$d / %2$d ブロック</string>
+    <string name="qr_sending">%1$d フレーム · 1 フレーム %2$s · %3$d 周目</string>
+    <string name="qr_long_press_save">QR コードを長押しするとアニメーションを動画で保存します</string>
+    <string name="qr_estimate">完了まで約 %1$d 分、長押しで動画を保存できます</string>
+    <string name="qr_saved">保存しました：%1$s</string>
+    <string name="qr_too_large">ファイルが大きすぎます（上限 %1$s）</string>
+    <string name="qr_read_fail">このファイルを読み込めません</string>
+    <string name="qr_camera_denied">カメラの権限がないため受信できません</string>
+    <string name="qr_camera_fail">カメラを起動できませんでした</string>
+    <string name="qr_received">「%1$s」（%2$s）を受信しました</string>
+    <string name="qr_ask_text">画像以外のファイルです。文字結果として読み込みますか？</string>
+    <string name="qr_import_text">文字として読み込む</string>
+    <string name="qr_save_only">ファイルのみ保存</string>
+    <string name="qr_saved_to">%1$s に保存しました</string>
+    <string name="qr_encoding">QR コードを生成しています…</string>
+    <string name="qr_fps">%1$d fps</string>
+    <string name="qr_fps_title">再生フレームレート</string>
+    <string name="qr_mode">訂正 %1$s</string>
+    <string name="qr_mode_title">誤り訂正レベル</string>
+    <string name="qr_ecc_l">L · 容量優先</string>
+    <string name="qr_ecc_m">M · 汚れに強い</string>
+    <string name="qr_video_progress">動画をエンコード中 %1$d%%</string>
+    <string name="qr_video_title">アニメーションを動画で保存</string>
+    <string name="qr_video_done">動画を保存しました：%1$s（%2$d フレーム）</string>
+    <string name="qr_video_failed">動画のエンコードに失敗しました</string>
+    <string name="qr_video_partial">ファイルが大きいため、動画は先頭 %1$d フレームのみです</string>
+
     <!-- Mod (1.6.3): 文字表 / カラーアルゴリズムを差し替え、.json で読み込み可 -->
     <string name="mod_title">アスキーアート Mod</string>
     <string name="mod_off">オフ（標準）</string>
@@ -256,4 +293,14 @@
     <string name="output_format_png">PNG</string>
     <string name="output_format_jpg">JPG</string>
     <string name="output_format_bmp">BMP</string>
+    <string name="style_original_width">元のサイズ</string>
+    <string name="import_export_asp">asp 書き出し</string>
+    <string name="import_import_asp">asp 読み込み</string>
+    <string name="menu_check_update_on">更新確認：オン</string>
+    <string name="menu_check_update_off">更新確認：オフ</string>
+    <string name="about_asp_format">.asp は文字絵の圧縮形式です：ASP1 の識別子、列数・行数、gzip 圧縮した本文で構成されます。800 列の実測では 556 KB が約 47 KB（11〜12 倍）になりました。本アプリは .asp をそのまま読み込めます。</string>
+    <string name="toast_asp_exported">.asp を書き出しました（%1$d KB）</string>
+    <string name="toast_asp_imported">.asp を読み込みました</string>
+    <string name="toast_asp_invalid">.asp ファイルではありません</string>
+    <string name="toast_asp_exporting">圧縮中…</string>
 </resources>

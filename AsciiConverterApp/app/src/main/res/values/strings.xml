@@ -75,6 +75,9 @@
     <string name="settings_preset">预设风格</string>
     <string name="settings_char_width">字符宽度</string>
     <string name="settings_char_width_value">%1$d 列</string>
+    <string name="settings_quick_width_hint">常用宽度长按修改</string>
+    <string name="settings_quick_width_value">%1$d 列</string>
+    <string name="input_title_quick_width">常用宽度 %1$d</string>
     <string name="settings_color_fill">原图彩色填充</string>
     <string name="settings_color_fill_value">%1$d%%</string>
     <string name="settings_char_reverse">字符反转</string>
@@ -187,6 +190,40 @@
     <string name="action_close">关闭</string>
     <string name="action_cancel">取消</string>
 
+    <!-- 文件传递（1.7.0）：喷泉二维码，屏幕→摄像头传任意文件 -->
+    <string name="qr_title">文件传递</string>
+    <string name="qr_hint_idle">选一个文件生成喷泉二维码，或用相机扫对方的码</string>
+    <string name="qr_send">传文件</string>
+    <string name="qr_receive">收文件</string>
+    <string name="qr_pick_hint">正在读取文件…</string>
+    <string name="qr_scan_hint">把二维码放进取景框，会自动识别</string>
+    <string name="qr_progress">已接收 %1$d / %2$d 段</string>
+    <string name="qr_sending">第 %1$d 帧 · 每帧 %2$s · 第 %3$d 轮</string>
+    <string name="qr_long_press_save">长按二维码保存为视频</string>
+    <string name="qr_estimate">预计约 %1$d 分钟传完，长按可保存视频</string>
+    <string name="qr_saved">已保存：%1$s</string>
+    <string name="qr_too_large">文件太大，上限 %1$s</string>
+    <string name="qr_read_fail">读不到这个文件</string>
+    <string name="qr_camera_denied">没有相机权限，收不了文件</string>
+    <string name="qr_camera_fail">相机打开失败</string>
+    <string name="qr_received">收到「%1$s」（%2$s）</string>
+    <string name="qr_ask_text">这不是图片。要把它当文字结果导入吗？</string>
+    <string name="qr_import_text">导入文字</string>
+    <string name="qr_save_only">仅保存文件</string>
+    <string name="qr_saved_to">已保存到 %1$s</string>
+    <string name="qr_encoding">正在生成二维码…</string>
+    <string name="qr_fps">帧率 %1$d</string>
+    <string name="qr_fps_title">播放帧率</string>
+    <string name="qr_mode">纠错 %1$s</string>
+    <string name="qr_mode_title">纠错等级</string>
+    <string name="qr_ecc_l">L · 容量优先</string>
+    <string name="qr_ecc_m">M · 抗污损</string>
+    <string name="qr_video_progress">正在编码视频 %1$d%%</string>
+    <string name="qr_video_title">保存动画视频</string>
+    <string name="qr_video_done">已保存视频：%1$s（%2$d 帧）</string>
+    <string name="qr_video_failed">视频编码失败</string>
+    <string name="qr_video_partial">文件较大，视频只含前 %1$d 帧，可能收不全</string>
+
     <!-- Mod（1.6.3）：换字符表 / 换颜色算法，可导入 .json -->
     <string name="mod_title">字符画 Mod</string>
     <string name="mod_off">关闭（默认）</string>
@@ -256,4 +293,14 @@
     <string name="output_format_png">PNG</string>
     <string name="output_format_jpg">JPG</string>
     <string name="output_format_bmp">BMP</string>
+    <string name="style_original_width">原始大小</string>
+    <string name="import_export_asp">导出 asp</string>
+    <string name="import_import_asp">导入 asp</string>
+    <string name="menu_check_update_on">检测更新开</string>
+    <string name="menu_check_update_off">检测更新关</string>
+    <string name="about_asp_format">.asp 是字符画的高压缩格式：开头为 ASP1 标识，随后是列数、行数与 gzip 压缩的正文。实测同一张图 800 列字符画，556 KB 原文本可压到约 47 KB（约 11–12 倍）。本 App 可直接导入 .asp 还原为字符画。</string>
+    <string name="toast_asp_exported">已导出 .asp（%1$d KB）</string>
+    <string name="toast_asp_imported">已导入 .asp</string>
+    <string name="toast_asp_invalid">不是有效的 .asp 文件</string>
+    <string name="toast_asp_exporting">正在压缩…</string>
 </resources>

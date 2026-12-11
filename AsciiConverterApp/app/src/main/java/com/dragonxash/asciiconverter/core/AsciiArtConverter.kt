@@ -28,7 +28,7 @@ import kotlin.math.sqrt
 object AsciiArtConverter {
 
     const val MIN_CHAR_LINE_WIDTH = 16
-    const val MAX_CHAR_LINE_WIDTH = 1024
+    const val MAX_CHAR_LINE_WIDTH = 3000
     const val DEFAULT_CHAR_LINE_WIDTH = 128
 
     /** 输出 PNG 的最大宽度，防止超大图爆内存。 */
@@ -720,7 +720,7 @@ data class AsciiArtOptions(
      */
     val pc98Palette: Boolean = false,
     /** 抖动方式，用来表现 16 色直接画不出来的中间色（渐变）。 */
-    val dither: DitherMode = DitherMode.Ordered,
+    val dither: DitherMode = DitherMode.Bayer2,
     /**
      * 手动指定的调色板（16 个 `0xRRGGBB`，已吸到 12 位）。
      * 为 null 时按画面自动取色（中位切分）。

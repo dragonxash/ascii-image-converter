@@ -141,6 +141,14 @@
                 android:text="@string/import_clear"
                 android:textColor="@color/text_secondary" />
 
+            <!-- 顺序：清空 → 导入 asp → 生成图片（导出 asp 已移到「文字结果」面板） -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/import_import_asp_btn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/import_import_asp" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/import_render_btn"
                 android:layout_width="wrap_content"

@@ -34,7 +34,9 @@ enum class DitherFamily(@param:StringRes val titleRes: Int) {
     val representative: DitherMode
         get() = when (this) {
             None -> DitherMode.None
-            Ordered -> DitherMode.Ordered
+            // 默认用最细的 Bayer 2×2：网点颗粒小、过渡自然，
+            // 8×8 的粗网点只作可选算法，不再是默认
+            Ordered -> DitherMode.Bayer2
             Diffuse -> DitherMode.Diffuse
             Noise -> DitherMode.BlueNoise
         }

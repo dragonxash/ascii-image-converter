@@ -73,6 +73,9 @@
     <string name="settings_preset">Preset</string>
     <string name="settings_char_width">Char width</string>
     <string name="settings_char_width_value">%1$d cols</string>
+    <string name="settings_quick_width_hint">Common widths — long-press to edit</string>
+    <string name="settings_quick_width_value">%1$d cols</string>
+    <string name="input_title_quick_width">Common width %1$d</string>
     <string name="settings_color_fill">Image color fill</string>
     <string name="settings_color_fill_value">%1$d%%</string>
     <string name="settings_char_reverse">Reverse chars</string>
@@ -185,6 +188,40 @@
     <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>
 
+    <!-- File transfer (1.7.0): fountain QR, screen to camera, any file -->
+    <string name="qr_title">File transfer</string>
+    <string name="qr_hint_idle">Pick a file to show a fountain QR, or scan the other device\'s code</string>
+    <string name="qr_send">Send file</string>
+    <string name="qr_receive">Receive</string>
+    <string name="qr_pick_hint">Reading the file…</string>
+    <string name="qr_scan_hint">Point the camera at the QR code — it is read automatically</string>
+    <string name="qr_progress">Received %1$d / %2$d blocks</string>
+    <string name="qr_sending">Frame %1$d · %2$s per frame · round %3$d</string>
+    <string name="qr_long_press_save">Long-press the QR code to save the animation as video</string>
+    <string name="qr_estimate">About %1$d min to finish — long-press to save the video</string>
+    <string name="qr_saved">Saved: %1$s</string>
+    <string name="qr_too_large">File too large, limit %1$s</string>
+    <string name="qr_read_fail">Cannot read this file</string>
+    <string name="qr_camera_denied">No camera permission, cannot receive</string>
+    <string name="qr_camera_fail">Failed to open the camera</string>
+    <string name="qr_received">Received \"%1$s\" (%2$s)</string>
+    <string name="qr_ask_text">This is not an image. Import it as text output?</string>
+    <string name="qr_import_text">Import as text</string>
+    <string name="qr_save_only">Save file only</string>
+    <string name="qr_saved_to">Saved to %1$s</string>
+    <string name="qr_encoding">Building the QR stream…</string>
+    <string name="qr_fps">%1$d fps</string>
+    <string name="qr_fps_title">Playback frame rate</string>
+    <string name="qr_mode">ECC %1$s</string>
+    <string name="qr_mode_title">Error correction level</string>
+    <string name="qr_ecc_l">L · capacity first</string>
+    <string name="qr_ecc_m">M · damage resistant</string>
+    <string name="qr_video_progress">Encoding video %1$d%%</string>
+    <string name="qr_video_title">Save animation as video</string>
+    <string name="qr_video_done">Video saved: %1$s (%2$d frames)</string>
+    <string name="qr_video_failed">Video encoding failed</string>
+    <string name="qr_video_partial">Large file — the video only holds the first %1$d frames, it may not be enough</string>
+
     <!-- Mod (1.6.3): swap charset / color algorithm, importable via .json -->
     <string name="mod_title">ASCII Mod</string>
     <string name="mod_off">Off (default)</string>
@@ -254,4 +291,14 @@
     <string name="output_format_png">PNG</string>
     <string name="output_format_jpg">JPG</string>
     <string name="output_format_bmp">BMP</string>
+    <string name="style_original_width">Original size</string>
+    <string name="import_export_asp">Export .asp</string>
+    <string name="import_import_asp">Import .asp</string>
+    <string name="menu_check_update_on">Update check: on</string>
+    <string name="menu_check_update_off">Update check: off</string>
+    <string name="about_asp_format">.asp is a compressed ASCII-art container: an ASP1 magic, then columns, rows and a gzip-compressed body. Measured on an 800-column picture: 556 KB of text becomes about 47 KB (11–12x). This app can import .asp directly.</string>
+    <string name="toast_asp_exported">.asp exported (%1$d KB)</string>
+    <string name="toast_asp_imported">.asp imported</string>
+    <string name="toast_asp_invalid">Not a valid .asp file</string>
+    <string name="toast_asp_exporting">Compressing…</string>
 </resources>

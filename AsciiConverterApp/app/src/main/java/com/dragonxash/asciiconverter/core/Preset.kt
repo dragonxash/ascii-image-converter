@@ -64,7 +64,7 @@ enum class Preset(@param:StringRes val titleRes: Int) {
             useMonospaceFont = true,
             blocksOnly = false,
             pc98Palette = false,
-            dither = DitherMode.Ordered
+            dither = DitherMode.Bayer2
         )
 
         Newspaper -> base.copy(
@@ -78,7 +78,7 @@ enum class Preset(@param:StringRes val titleRes: Int) {
             useMonospaceFont = false,
             blocksOnly = false,
             pc98Palette = false,
-            dither = DitherMode.Ordered
+            dither = DitherMode.Bayer2
         )
 
         Colorful -> base.copy(
@@ -92,7 +92,7 @@ enum class Preset(@param:StringRes val titleRes: Int) {
             useMonospaceFont = true,
             blocksOnly = false,
             pc98Palette = false,
-            dither = DitherMode.Ordered
+            dither = DitherMode.Bayer2
         )
 
         Minimal -> base.copy(
@@ -106,7 +106,7 @@ enum class Preset(@param:StringRes val titleRes: Int) {
             useMonospaceFont = true,
             blocksOnly = false,
             pc98Palette = false,
-            dither = DitherMode.Ordered
+            dither = DitherMode.Bayer2
         )
 
         DeepSea -> base.copy(
@@ -120,7 +120,7 @@ enum class Preset(@param:StringRes val titleRes: Int) {
             useMonospaceFont = true,
             blocksOnly = false,
             pc98Palette = false,
-            dither = DitherMode.Ordered
+            dither = DitherMode.Bayer2
         )
 
         Pc98 -> base.copy(
@@ -136,7 +136,7 @@ enum class Preset(@param:StringRes val titleRes: Int) {
             useMonospaceFont = true,
             blocksOnly = true,
             pc98Palette = true,
-            dither = DitherMode.Ordered
+            dither = DitherMode.Bayer2
         )
 
         FullColor -> base.copy(

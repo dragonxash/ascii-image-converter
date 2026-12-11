@@ -40,11 +40,15 @@ import com.dragonxash.asciiconverter.core.AnsiText
 import com.dragonxash.asciiconverter.core.AnsiTextFormat
 import com.dragonxash.asciiconverter.core.AppLanguage
 import com.dragonxash.asciiconverter.core.AppPrefs
+import com.dragonxash.asciiconverter.core.AspFormat
+import android.content.ContentValues
+import android.os.Environment
 import com.dragonxash.asciiconverter.core.AsciiMod
 import com.dragonxash.asciiconverter.core.AsciiArtConverter
 import com.dragonxash.asciiconverter.core.AsciiArtExporter
 import com.dragonxash.asciiconverter.core.AsciiArtOptions
 import com.dragonxash.asciiconverter.core.AsciiArtResult
+import com.dragonxash.asciiconverter.core.ContentStreams
 import com.dragonxash.asciiconverter.core.Diagnostics
 import com.dragonxash.asciiconverter.core.DitherFamily
 import com.dragonxash.asciiconverter.core.DitherMode
@@ -166,6 +170,8 @@ class MainActivity : BaseActivity() {
     private val uiHandler = Handler(Looper.getMainLooper())
     private var importInfoRefresh: Runnable? = null
 
+    /** 「文件传递」面板（喷泉二维码）。按需创建，关掉后保留实例以便复用。 */
+
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -205,6 +211,34 @@ class MainActivity : BaseActivity() {
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
             )
     }
+
+    // region 文件传递（喷泉二维码）的入口
+
+    /** 传文件：任意类型都能选，不限图片。 */
+    private val qrFileLauncher = registerForActivityResult(
+        PersistableOpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+    }
+
+    /** 收文件：扫码要相机权限。 */
+    private val qrCameraLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+        } else {
+            toast(getString(R.string.qr_camera_denied))
+        }
+    }
+
+    // endregion
 
     /** 打开 .txt 文件当字符画输入。 */
     private val openTxtLauncher = registerForActivityResult(
@@ -941,6 +975,102 @@ class MainActivity : BaseActivity() {
 
     // region 面板：导入文字 / 文字结果
 
+    /** 选 .asp 文件导回字符画。 */
+    private val openAspLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            loadAspIntoImportSheet(uri)
+        }
+    }
+
+    /** 读 .asp → 解压 → 填进导入面板，并把列宽一起还原。 */
+    private fun loadAspIntoImportSheet(uri: Uri) {
+        lifecycleScope.launch {
+            val decoded = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { AspFormat.decode(it.readBytes()) }
+                }.getOrNull()
+            }
+            if (decoded == null) {
+                toast(getString(R.string.toast_asp_invalid))
+                return@launch
+            }
+            if (decoded.columns > 0) {
+                importOutputWidth = decoded.columns.coerceIn(
+                    AsciiArtConverter.MIN_CHAR_LINE_WIDTH,
+                    AsciiArtConverter.MAX_CHAR_LINE_WIDTH
+                )
+            }
+            val sheet = importSheetBinding
+            // 大文本塞进 EditText 会让界面卡死（556 KB 级别实测会卡），直接走渲染
+            if (sheet == null || decoded.text.length > 60000) {
+                applyImportedText(decoded.text)
+                toast(getString(R.string.toast_asp_imported))
+                return@launch
+            } else {
+                sheet.importEt.setText(decoded.text)
+                sheet.importEt.setSelection(sheet.importEt.text?.length ?: 0)
+                sheet.importWidthSb.progress = widthToPercent(importOutputWidth)
+                sheet.importWidthValueTv.text =
+                    getString(R.string.import_width_value, importOutputWidth)
+            }
+            toast(getString(R.string.toast_asp_imported))
+        }
+    }
+
+    /** 把当前文本按 .asp 导出到「下载」目录。 */
+    private fun exportAsp(text: String, columns: Int) {
+        if (text.isBlank()) {
+            toast(getString(R.string.toast_import_empty))
+            return
+        }
+        // 先给一个即时反馈：这样点下去没反应时能立刻区分"没点到"和"导到一半失败"
+        toast(getString(R.string.toast_asp_exporting))
+        lifecycleScope.launch {
+            try {
+                val encoded = withContext(Dispatchers.Default) { AspFormat.encode(text, columns) }
+                val name = "ascii_${System.currentTimeMillis()}${AspFormat.EXTENSION}"
+                val where = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val values = ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                            put(MediaStore.MediaColumns.MIME_TYPE, AspFormat.MIME_TYPE)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                put(
+                                    MediaStore.MediaColumns.RELATIVE_PATH,
+                                    Environment.DIRECTORY_DOWNLOADS
+                                )
+                            }
+                        }
+                        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                        } else {
+                            MediaStore.Files.getContentUri("external")
+                        }
+                        val url = contentResolver.insert(collection, values)
+                            ?: error("系统没给出文件位置")
+                        contentResolver.openOutputStream(url)?.use { it.write(encoded.bytes) }
+                            ?: error("打不开输出流")
+                        "Download/$name"
+                    }.getOrElse {
+                        // 兜底：系统 Downloads 写不进去（部分机型/权限策略）时落到 App 专属目录
+                        val dir = getExternalFilesDir(null) ?: filesDir
+                        val file = File(dir, name)
+                        file.writeBytes(encoded.bytes)
+                        file.absolutePath
+                    }
+                }
+                toast(
+                    getString(R.string.toast_asp_exported, encoded.bytes.size / 1024) +
+                        "\n" + where
+                )
+            } catch (e: Throwable) {
+                toast(getString(R.string.toast_asp_invalid) + "：" + (e.message ?: ""))
+            }
+        }
+    }
+
     /** 「导入文字」面板：粘贴或打开 txt，生成图片。 */
     private fun showImportSheet() {
         val sheetBinding = DialogImportTextBinding.inflate(layoutInflater)
@@ -994,6 +1124,11 @@ class MainActivity : BaseActivity() {
         sheetBinding.importClearBtn.clicks {
             sheetBinding.importEt.setText("")
             dialog.dismiss()
+        }
+
+        sheetBinding.importImportAspBtn.clicks {
+            // 有的文件管理器不给 .asp 认 MIME，放宽到任意类型再靠魔数校验
+            openAspLauncher.launch(arrayOf(AspFormat.MIME_TYPE, "application/octet-stream", "*/*"))
         }
 
         sheetBinding.importRenderBtn.clicks {
@@ -1112,6 +1247,15 @@ class MainActivity : BaseActivity() {
 
         sheetBinding.textCopyBtn.clicks { copyTextOutput() }
         sheetBinding.textSaveBtn.clicks { textForFormat()?.let { saveTextFile(it) } }
+        sheetBinding.textExportAspBtn.clicks {
+            val text = textForFormat()
+            if (text.isNullOrBlank()) {
+                // 没有渲染结果时明确提示，别让按钮看起来"点了没反应"
+                toast(getString(R.string.toast_import_empty))
+            } else {
+                exportAsp(text, options.charLineWidth)
+            }
+        }
         sheetBinding.textShareBtn.clicks { textForFormat()?.let { shareTextFile(it) } }
 
         dialog.show()
@@ -1154,20 +1298,30 @@ class MainActivity : BaseActivity() {
     /** 刷新预览正文、格式说明和体积统计。 */
     private fun refreshTextOutput(sheetBinding: DialogTextOutputBinding) {
         val converted = result ?: return
-        val text = textForFormat().orEmpty()
-        // 预览只着色前 N 个字符：真彩格式下 span 数 = 字符数，全量着色会 OOM。
-        // 复制/保存/分享拿的还是完整文本，只有这块预览被截。
-        val truncated = text.length > MAX_PREVIEW_CHARS
-        val preview = if (truncated) text.substring(0, MAX_PREVIEW_CHARS) else text
-        // 带颜色的格式直接把 ANSI 转成彩色 span，预览里所见即所得
-        sheetBinding.textOutputTv.text = AnsiText.toColorSpans(preview, MAX_PREVIEW_CHARS) ?: preview
+        // 大图（几十万字符）不要全量编码/着色：那等于把每个格子重新走一遍 ANSI 编码，
+        // 主线程会明显卡顿。预览只用前 MAX_PREVIEW_CHARS 个字符，复制/保存/分享仍拿完整文本。
+        val plainText = converted.text.orEmpty()
+        val totalChars = plainText.length
+        val truncated = totalChars > MAX_PREVIEW_CHARS
+        val raw = if (truncated) {
+            plainText.substring(0, MAX_PREVIEW_CHARS)
+        } else {
+            textForFormat().orEmpty()
+        }
+        val preview = if (truncated) {
+            // 截断时直接用纯字符预览，避免为半截文本再生成大量 span
+            raw
+        } else {
+            AnsiText.toColorSpans(raw, MAX_PREVIEW_CHARS) ?: raw
+        }
+        sheetBinding.textOutputTv.text = preview
         sheetBinding.textFormatHintTv.text = getString(hintOf(textFormat))
         // 输出全是 ASCII，字符数就当字节数用
-        val size = formatByteSize(text.length)
-        val stats = if (textFormat == AnsiTextFormat.Plain) {
+        val size = formatByteSize(totalChars)
+        val stats = if (truncated || textFormat == AnsiTextFormat.Plain) {
             getString(R.string.text_format_stats_plain, size)
         } else {
-            getString(R.string.text_format_stats, AnsiText.distinctColorCount(text), size)
+            getString(R.string.text_format_stats, AnsiText.distinctColorCount(raw), size)
         }
         val notice = if (truncated) " · " + getString(R.string.text_output_truncated) else ""
         sheetBinding.textOutputInfoTv.text = getString(
@@ -1381,6 +1535,19 @@ class MainActivity : BaseActivity() {
 
         // 数字点一下就能直接敲——拖滑杆很难精确停在某个值上
         sheetBinding.charWidthValueTv.clicks { showCharWidthInput() }
+
+        // 常用宽度：短按套用，长按改值；值写进偏好，重启不丢
+        refreshQuickWidthButtons(sheetBinding)
+        sheetBinding.widthQuick1.clicks { applyQuickWidth(1) }
+        sheetBinding.widthQuick2.clicks { applyQuickWidth(2) }
+        sheetBinding.widthQuick1.setOnLongClickListener {
+            showQuickWidthInput(1)
+            true
+        }
+        sheetBinding.widthQuick2.setOnLongClickListener {
+            showQuickWidthInput(2)
+            true
+        }
         sheetBinding.colorFillValueTv.clicks { showColorFillInput() }
         sheetBinding.charReverseSw.setOnCheckedChangeListener { _, checked ->
             if (!syncingSheet) updateOptions { it.copy(reverseChar = checked) }
@@ -1611,6 +1778,15 @@ class MainActivity : BaseActivity() {
         max: Int,
         current: Int,
         onAccept: (Int) -> Unit
+    ) = showNumberInputText(getString(titleRes), hintText, min, max, current, onAccept)
+
+    private fun showNumberInputText(
+        title: String,
+        hintText: String,
+        min: Int,
+        max: Int,
+        current: Int,
+        onAccept: (Int) -> Unit
     ) {
         val density = resources.displayMetrics.density
         val input = EditText(this).apply {
@@ -1637,7 +1813,7 @@ class MainActivity : BaseActivity() {
             )
         }
         MaterialAlertDialogBuilder(this)
-            .setTitle(titleRes)
+            .setTitle(title)
             .setView(container)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.settings_done) { _, _ ->
@@ -1670,6 +1846,64 @@ class MainActivity : BaseActivity() {
                 sheet.charWidthValueTv.text =
                     getString(R.string.settings_char_width_value, options.charLineWidth)
             }
+        }
+    }
+
+    /** 把「常用宽度」两个按钮的文字同步成当前保存的数值。 */
+    private fun refreshQuickWidthButtons(sheet: DialogStyleBinding) {
+        sheet.widthQuick1.text =
+            getString(R.string.settings_quick_width_value, AppPrefs.quickWidth(this, 1))
+        sheet.widthQuick2.text =
+            getString(R.string.settings_quick_width_value, AppPrefs.quickWidth(this, 2))
+        // 「原始大小」：直接把字符宽度设成原图像素宽（1 字符 = 1 像素）
+        sheet.widthOriginal.setOnClickListener {
+            if (sourceWidth <= 0) {
+                toast(getString(R.string.toast_no_image))
+                return@setOnClickListener
+            }
+            val target = sourceWidth.coerceIn(
+                AsciiArtConverter.MIN_CHAR_LINE_WIDTH,
+                AsciiArtConverter.MAX_CHAR_LINE_WIDTH
+            )
+            updateOptions { it.copy(charLineWidth = target) }
+            sheet.charWidthSb.progress = options.charLineWidthInPercent()
+            sheet.charWidthValueTv.text =
+                getString(R.string.settings_char_width_value, options.charLineWidth)
+        }
+    }
+
+    /** 短按常用宽度：直接套用。 */
+    private fun applyQuickWidth(slot: Int) {
+        val width = AppPrefs.quickWidth(this, slot)
+        updateOptions { it.copy(charLineWidth = width) }
+        styleSheetBinding?.let { sheet ->
+            sheet.charWidthSb.progress = options.charLineWidthInPercent()
+            sheet.charWidthValueTv.text =
+                getString(R.string.settings_char_width_value, options.charLineWidth)
+        }
+    }
+
+    /**
+     * 长按常用宽度：改这个按钮自己的值。
+     *
+     * 改完立刻落盘（[AppPrefs.setQuickWidth]），所以关掉程序再进来还是这个数；
+     * 同时直接套用一次，省得用户还要再点一下。
+     */
+    private fun showQuickWidthInput(slot: Int) {
+        showNumberInputText(
+            title = getString(R.string.input_title_quick_width, slot),
+            hintText = getString(
+                R.string.input_hint_char_width,
+                AsciiArtConverter.MIN_CHAR_LINE_WIDTH,
+                AsciiArtConverter.MAX_CHAR_LINE_WIDTH
+            ),
+            min = AsciiArtConverter.MIN_CHAR_LINE_WIDTH,
+            max = AsciiArtConverter.MAX_CHAR_LINE_WIDTH,
+            current = AppPrefs.quickWidth(this, slot)
+        ) { width ->
+            AppPrefs.setQuickWidth(this, slot, width)
+            styleSheetBinding?.let { refreshQuickWidthButtons(it) }
+            applyQuickWidth(slot)
         }
     }
 
@@ -1989,7 +2223,8 @@ class MainActivity : BaseActivity() {
                         getString(setting.labelRes),
                         actual
                     ) + "\n\n" +
-                    getString(R.string.about_source, UpdateChecker.SOURCE_URL)
+                    getString(R.string.about_source, UpdateChecker.SOURCE_URL) + "\n\n" +
+                    getString(R.string.about_asp_format)
             )
             .setPositiveButton(R.string.about_ok, null)
             .setNeutralButton(R.string.about_open_source) { _, _ ->
@@ -2015,16 +2250,25 @@ class MainActivity : BaseActivity() {
         val enabling = !AppPrefs.checkUpdateOnStart(this)
         AppPrefs.setCheckUpdateOnStart(this, enabling)
         item.isChecked = enabling
+        // 标题要跟着变，否则点了看不到任何反馈
+        item.title = getString(
+            if (enabling) R.string.menu_check_update_on else R.string.menu_check_update_off
+        )
         toast(getString(if (enabling) R.string.update_switch_on else R.string.update_switch_off))
         if (enabling) {
             performUpdateCheck(showResult = true)
         }
     }
 
-    /** 初始化菜单里「检测更新」的勾选态。 */
+    /** 初始化菜单里「检测更新」的勾选态与标题（标题直接显示开/关）。 */
     private fun syncCheckUpdateMenuItem(menu: android.view.Menu) {
-        menu.findItem(R.id.action_check_update)?.isChecked =
-            AppPrefs.checkUpdateOnStart(this)
+        val enabled = AppPrefs.checkUpdateOnStart(this)
+        menu.findItem(R.id.action_check_update)?.apply {
+            isChecked = enabled
+            title = getString(
+                if (enabled) R.string.menu_check_update_on else R.string.menu_check_update_off
+            )
+        }
     }
 
     /**
@@ -2130,7 +2374,69 @@ class MainActivity : BaseActivity() {
 
     // endregion
 
-    private fun toast(message: String) {
+    // region 文件传递
+
+
+
+
+    /** 收到的图片：走正常的载入链路，和从相册选图完全一样。 */
+    internal fun importReceivedImage(uri: Uri, name: String) {
+        loadImage(uri, name)
+    }
+
+    /** 收到的非图片文件，用户选了「导入文字」时走这里。 */
+    internal fun importReceivedText(uri: Uri, name: String) {
+        lifecycleScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    ContentStreams.readText(applicationContext, uri)
+                }
+                val colors = ansiColorCount(text)
+                val sheetBinding = importSheetBinding
+                if (sheetBinding == null) {
+                    applyImportedText(text)
+                    toast(noticeFor(text, colors))
+                    return@launch
+                }
+                sheetBinding.importEt.setText(text)
+                sheetBinding.importEt.setSelection(sheetBinding.importEt.text?.length ?: 0)
+                toast(
+                    if (colors > 0) {
+                        getString(R.string.toast_ansi_detected, colors)
+                    } else {
+                        getString(R.string.toast_txt_loaded, name)
+                    }
+                )
+            } catch (e: Throwable) {
+                reportError(e, "导入收到的文字")
+            }
+        }
+    }
+
+    /** 长按二维码保存当前帧。 */
+    internal fun saveFrameToGallery(bitmap: Bitmap) {
+        withStoragePermission {
+            lifecycleScope.launch {
+                try {
+                    val saved = withContext(Dispatchers.IO) {
+                        AsciiArtExporter.saveImage(
+                            applicationContext,
+                            bitmap,
+                            "fountain-qr",
+                            OutputFormat.Png
+                        )
+                    }
+                    toast(getString(R.string.qr_saved, saved.displayName))
+                } catch (e: Throwable) {
+                    reportError(e, "保存二维码")
+                }
+            }
+        }
+    }
+
+    // endregion
+
+    internal fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 

@@ -18,13 +18,75 @@ object AppPrefs {
     private const val KEY_OUTPUT_FORMAT = "output_format"
 
     /** 是否开启「启动时检测更新」。默认关——App 的定位是本地工具，不联网。 */
-    private const val KEY_CHECK_UPDATE = "check_update_on_start"
+    // 键名带 _v2：旧版本存过 false，换键才能让新默认值（开）对老用户生效
+    private const val KEY_CHECK_UPDATE = "check_update_on_start_v2"
 
     /** 当前选中的 mod：存 id（内置）或完整 json（导入）。空串 = 不启用。 */
     private const val KEY_MOD_ID = "mod_id"
 
     /** 用户导入过的 mod 列表，存 json 字符串数组。 */
     private const val KEY_IMPORTED_MODS = "imported_mods"
+
+    /** 「常用宽度」两个快捷按钮的数值。长按可改，关掉程序也不丢。 */
+    private const val KEY_QUICK_WIDTH_1 = "quick_width_1"
+    private const val KEY_QUICK_WIDTH_2 = "quick_width_2"
+
+    /** 常用宽度的出厂值：一个是终端风的 120，一个是 PC-98 风格的 320。 */
+    const val DEFAULT_QUICK_WIDTH_1 = 120
+    const val DEFAULT_QUICK_WIDTH_2 = 320
+
+    /** 喷泉二维码的播放帧率。 */
+    private const val KEY_QR_FPS = "qr_fps"
+
+    /** 可选帧率：太低扫不完，太高摄像头抓不住，8～20 是实测比较稳的区间。 */
+    val QR_FPS_CHOICES = intArrayOf(8, 12, 16, 20)
+
+    const val DEFAULT_QR_FPS = 8
+
+    fun qrFrameRate(context: Context): Int {
+        val stored = prefs(context).getInt(KEY_QR_FPS, DEFAULT_QR_FPS)
+        return if (stored in QR_FPS_CHOICES) stored else DEFAULT_QR_FPS
+    }
+
+    fun setQrFrameRate(context: Context, fps: Int) {
+        prefs(context).edit().putInt(KEY_QR_FPS, fps).apply()
+    }
+
+    /** 二维码纠错等级：L = 容量优先（默认），M = 抗污损。 */
+    private const val KEY_QR_ECC = "qr_ecc"
+
+    fun qrEcc(context: Context): String {
+        val stored = prefs(context).getString(KEY_QR_ECC, "L")
+        return if (stored == "M") "M" else "L"
+    }
+
+    fun setQrEcc(context: Context, level: String) {
+        prefs(context).edit().putString(KEY_QR_ECC, if (level == "M") "M" else "L").apply()
+    }
+
+    /**
+     * @param slot 1 或 2。
+     * @return 该槽位保存的常用宽度。旧版本存的值可能超出当前范围，读的时候夹紧。
+     */
+    fun quickWidth(context: Context, slot: Int): Int {
+        val key = if (slot == 2) KEY_QUICK_WIDTH_2 else KEY_QUICK_WIDTH_1
+        val fallback = if (slot == 2) DEFAULT_QUICK_WIDTH_2 else DEFAULT_QUICK_WIDTH_1
+        return prefs(context).getInt(key, fallback).coerceIn(
+            AsciiArtConverter.MIN_CHAR_LINE_WIDTH,
+            AsciiArtConverter.MAX_CHAR_LINE_WIDTH
+        )
+    }
+
+    fun setQuickWidth(context: Context, slot: Int, width: Int) {
+        val key = if (slot == 2) KEY_QUICK_WIDTH_2 else KEY_QUICK_WIDTH_1
+        prefs(context).edit().putInt(
+            key,
+            width.coerceIn(
+                AsciiArtConverter.MIN_CHAR_LINE_WIDTH,
+                AsciiArtConverter.MAX_CHAR_LINE_WIDTH
+            )
+        ).apply()
+    }
 
     /** @return 上次选的文本输出格式，默认纯字符。 */
     fun textFormat(context: Context): AnsiTextFormat {
@@ -53,7 +115,7 @@ object AppPrefs {
 
     /** @return 是否在启动时检测更新，默认关闭。 */
     fun checkUpdateOnStart(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_CHECK_UPDATE, false)
+        prefs(context).getBoolean(KEY_CHECK_UPDATE, true)
 
     fun setCheckUpdateOnStart(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_CHECK_UPDATE, enabled).apply()
