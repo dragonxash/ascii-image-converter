@@ -6,16 +6,16 @@
 
 `An Android app that converts photos to ASCII art and back. Local processing, 1.6 MB.`
 
-[![Release](https://img.shields.io/badge/release-v1.6.3-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.4-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
 
 | 项 | 值 |
 | --- | --- |
 | 包名 | `com.dragonxash.asciiconverter` |
-| 版本 | **1.6.3**（versionCode 18） |
+| 版本 | **1.6.4**（versionCode 18） |
 | 系统要求 | Android 8.0（API 26）及以上 |
-| 联网 | **转换全程本地跑**；仅「检测更新」开关打开时才联网（默认关闭，见下） |
+| 联网 | **转换全程本地跑**；仅「检测更新」开关打开时才联网（默认开启，可在菜单关闭） |
 | 权限 | 1 条 `INTERNET`（供检测更新用）+ 2 条 `maxSdkVersion=28` 存储权限；Android 10+ 上等于只有 INTERNET |
 | 界面语言 | 简体中文 / English / **日本語** / 跟随系统 |
 | 体积 | release 包 1.62 MB |
@@ -188,6 +188,23 @@ flowchart TD
 以便离线编译运行、拿产出字节去和独立实现逐字节对拍——实测 174 字节完全一致。
 
 ---
+
+### .asp 字符画压缩格式
+
+字符画是纯文本，体积随尺寸线性增长。本 App 定义了一个 `.asp` 容器把文本压到可直接传输的大小：
+
+| 项 | 实测（1152×2048 原图，800 列） |
+| --- | --- |
+| 原始文本 | 556 KB |
+| `.asp` | 47 KB |
+| 压缩比 | **11.7×** |
+
+- 结构：`ASP1` 魔数 + 版本 + 列数 + 行数 + 未压缩字节数 + gzip 正文（16 字节头，小端）
+- 不用 RLE：实测 `RLE + gzip` 反而更大（50 KB vs 47 KB），因为破坏了 gzip 的局部连续性
+- 导出：文字结果面板 →「导出 asp」，落到系统「下载」目录
+- 导入：导入文字面板 →「导入 asp」，自动还原文本与列宽；超过 60000 字符时跳过编辑框直接渲染
+
+完整规范见 [`docs/ASP_FORMAT.md`](docs/ASP_FORMAT.md)，可独立实现（`gunzip` 即可解出正文）。
 
 ## 三、验证记录
 
@@ -400,3 +417,20 @@ apksigner verify --print-certs 你的.apk
 代码按「原样」提供，不附带任何担保。安装第三方来源的 APK 存在风险，请自行判断。
 App 的图片处理全程本地完成、不上传任何图片；「检测更新」开关默认关闭，开启后仅访问 GitHub Releases API。
 请仍以你自己手机上的实际行为为准。
+
+---
+
+## 六、更新日志
+
+### 1.6.4
+- 新增 **`.asp` 高压缩字符画格式**（导出 / 导入），规范见 [`docs/ASP_FORMAT.md`](docs/ASP_FORMAT.md)
+- 样式面板新增 **「原始大小」**：一键把字符宽度设为原图像素宽（1 字符 = 1 像素）
+- 文字结果面板：大文本预览改为截断渲染，打开不再卡顿
+- 检测更新默认开启，菜单标题直接显示「检测更新开 / 关」
+- 移除喷泉二维码文件传输、相机扫码与 zxing 依赖（APK 1.75 MB → 1.62 MB）
+
+### 1.6.3
+- 抖动算法扩至 14 种，新增 Mod 系统与启动检测更新
+
+### 1.6.1
+- 修复 Toolbar 截断、底部按钮换行、语言切换 Toast 滞后
