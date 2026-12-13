@@ -169,7 +169,7 @@ flowchart TD
 三条回退路 + 全失败必须弹框（**不能静默 return**），否则用户看到的就是
 「拍完回来还显示『还没有图片』，而且一声不吭」。
 
-### 输出图片格式（PNG / JPG / BMP）
+### 输出图片格式（PNG / JPG / BMP / GIF）
 
 设置面板底部多了一项「输出图片格式」。**存图、分享、批量页「全部保存」三处共用这一个设置**——
 所以批量页不用自己再列一项，改一次三处一起变。
@@ -181,11 +181,65 @@ flowchart TD
 | **PNG**（默认） | 无损、带 alpha、兼容性最好 |
 | **JPG** | 有损压缩、体积小，**没有 alpha**（本 App 的位图本来就铺满背景色、不透明，无损失） |
 | **BMP** | 24 位**无压缩**，不用解码器也能读。**Android 压根没有 BMP 的 `Bitmap.CompressFormat`**，所以编码器是手写的（`core/BmpEncoder.kt`） |
+| **GIF** | 动画/静态都行。**Android 同样没有 GIF 的 `Bitmap.CompressFormat`**，编码器也是手写的（`core/GifEncoder.kt`）：median-cut 256 色量化 + Floyd-Steinberg 抖动 + LZW |
 
 手写位图编码器有三个容易错的地方：**像素是 BGR 不是 RGB**（写反了红蓝互换）、
 **每行按 4 字节对齐**（漏了整张图斜着走）、**自底向上**（写反了整张图上下颠倒）。
 这三个错编译期查不出来，所以这个编码器**不依赖任何 Android API**，
 以便离线编译运行、拿产出字节去和独立实现逐字节对拍——实测 174 字节完全一致。
+
+---
+
+### 图片伪装（双帧动画 + 幻影坦克）
+
+工具栏右上角的面具按钮打开伪装面板，两种手法可切换：
+
+**① 双帧动画（WebP）** —— 第一帧是"外显图"（聊天预览看到的那张），第二帧是"隐藏图"（点开原图才显示）。
+Android 没有动画 WebP 编码 API，所以走的是「`Bitmap.compress` 出静态 VP8 流 → 手工拼 RIFF/VP8X/ANIM/ANMF 容器」的路子（`core/WebpDisguise.kt`）。
+
+容器有两个坑，都是从真实样本里逐字节 diff 出来的：
+
+- **ANMF 帧头是 16 字节**（flags 只占 1 字节），不是某些资料写的 17 字节——差 1 字节整个文件就解不出来；
+- **loop count 用 1**（播一遍停在最后一帧）而不是 0（无限循环），否则点开原图会在两帧之间来回闪，伪装当场露馅。
+
+**但这条路在 QQ 上是走不通的**：QQ 走「图片」方式发送会把动画 WebP **转码成静态图**（实测只剩第 1 帧），
+所以才有了下面的幻影坦克。
+
+**② 幻影坦克（Mirage Tank）** —— 一张**静态 PNG** 里同时藏两图：
+
+- **RGB 通道**放「里图」，肉眼直接看就是它；
+- **alpha 通道**放「表图」的灰度结构，**叠在纯色背景上才看得出轮廓**。
+
+两图靠灰度正交分离：里图乘缩放系数、表图做反相缩放，两者灰度差就是 alpha：
+
+```
+a = clamp((255 + 里图灰度×scale_i − 表图反相灰度) / 255, 0, 1)
+```
+
+面板里有 5 个可调参数（里图混合权重 / 里图色阶缩放 / 里图去色 / 表图色阶缩放 / 表图去色），
+拖动即时重算，预览可在「输出图 / 白底合成 / 黑底合成」之间点选切换——
+白底和黑底那两张才是表图长什么样。
+
+算法移植自 [TankFactory/Mirage_Colored](https://github.com/TankFactory/Mirage_Colored)（MIT），
+**逐行对齐原实现**，包括 JS 那些容易翻车的数值语义：
+
+| 细节 | 原实现（JS） | 本项目（Kotlin） |
+| --- | --- | --- |
+| 写入类型 | `Uint8ClampedArray`：先 clamp 到 [0,255]，再 **round half to even** | `clampRound()` 同规则（`Math.rint`） |
+| 浮点精度 | float64 | **必须用 `Double`**——用 `Float`(32 位) 会让同参数出图差 ±1 |
+| 彩色分支 alpha | `(255 + li − lc) / 255` | 同 |
+| 黑白分支 alpha | `255 + li − lc`（**不除 255**） | 同 |
+| `a = 0` 除零 | NaN / ±Infinity → clamp 成 0 / 255 | `zeroLike()` 同 |
+
+`core/MirageTank.kt` 刻意**不依赖任何 Android API**，因此可以离线编译成普通 JVM 程序，
+和一份忠实复刻 JS 语义的 Python 参考实现**逐像素对拍**——实测 0 个通道不匹配：
+
+```bash
+bash tools/verify-mirage/run_verify.sh
+```
+
+脚本用 Gradle 缓存里的 `kotlin-compiler-embeddable` 编译（不联网、不给 App 加测试依赖），
+测试素材也是脚本现场合成的，仓库里不留二进制素材。
 
 ---
 
@@ -304,6 +358,7 @@ flowchart TD
 │       ├── pc98画风教程/               ← 4 组对比图 + 可运行 Python demo
 │       ├── verify_*.py                ← 12 个校验脚本
 │       └── old/                       ← 历史版本 APK 归档
+├── tools/verify-mirage/              ← 幻影坦克算法的桌面验证（Python 参考实现 + Kotlin 对拍）
 ├── mods/                             ← 2 个示例 mod .json（彩虹中文 / 日文假名，可直接导入）
 ├── verify_*.py                       ← 13 个校验脚本（含需 repo/ 与 lib-ref/ 的 verify_consts.py）
 ├── build-app.sh / build.sh       ← 原始一键构建脚本（依赖工作区里的 .build-env，不在仓库内）
@@ -380,6 +435,8 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.6** | **输出格式加 GIF**（手写 GIF89a 编码器）；**伪装面板新增「幻影坦克」**（一张静态 PNG 藏两图，QQ 不转码），原来的双帧动画 WebP 保留可切换 |
+| **1.6.5** | **新增「伪装图片」功能**（面具按钮）：选两张图生成两帧动画 WebP，预览一张、点开另一张；预设风格里「彩色」与「全彩色块」换位 |
 | **1.6.3** | **新增 Mod 系统**：彩虹色算法、中文字符表、导入自定义 .json（整表替换 + 单字符替换）；「不抖动」按钮简化、中间色说明补长按提示 |
 | **1.6.2** | **抖动算法 3→14 种**：4 族按钮 + 长按选算法（Bayer 多尺寸 / 聚点半色调 / Atkinson / Stucki / Burkes / Sierra Lite / JJN / 蓝噪声 / 白噪声）；关于加源码地址、菜单加「检测更新」开关（新增 INTERNET 权限，默认关闭） |
 | **1.6.1** | **修 3 个真机 UI 问题**：Toolbar 标题截断、底部按钮换行、切语言 Toast 滞后一档 |
@@ -407,10 +464,15 @@ apksigner verify --print-certs 你的.apk
   `repo/`、`lib-ref/` 与 `deliver/image-ascii-support.patch` 均与其相关。
   **详细署名与许可条款见根目录 [`NOTICE`](NOTICE)。** 本项目与 Tans5 无隶属或背书关系。
 
+- **[TankFactory/Mirage_Colored](https://github.com/TankFactory/Mirage_Colored)** — MIT License。
+  「全彩幻影坦克」的生成算法移植自该项目（`core/MirageTank.kt`），
+  参数含义、默认值与数值语义均与原实现对齐。
+
 ## 八、许可
 
 - 本项目原创部分（`AsciiConverterApp/`、校验脚本、文档等）：**MIT**，见 [`LICENSE`](LICENSE)
 - 第三方部分（`repo/`、`lib-ref/`、`deliver/image-ascii-support.patch`）：**Apache License 2.0**，见 [`NOTICE`](NOTICE)
+- 幻影坦克算法（`core/MirageTank.kt`）：来自 Mirage_Colored，**MIT License**（见上方致谢）
 
 ## 免责声明
 
@@ -421,6 +483,16 @@ App 的图片处理全程本地完成、不上传任何图片；「检测更新�
 ---
 
 ## 六、更新日志
+
+### 1.6.6
+- 输出图片格式新增 **GIF**（手写 GIF89a 编码器：median-cut 256 色 + Floyd-Steinberg 抖动 + LZW；LZW 口径经 Pillow 金标准对拍验证）
+- 伪装面板新增 **幻影坦克**模式：一张静态 PNG 里 RGB 通道放里图、alpha 通道放表图，5 个参数可调、输出/白底/黑底三态预览
+- 长按「选择外显图 / 选择表图」可按隐藏图比例**自动生成白底引导页**（正中一行"点开看原图"）
+- 伪装输出改回 **动画 WebP**（与最初的样本格式一致），并明确提示：QQ 需用「文件」方式发送才保得住两帧
+
+### 1.6.5
+- 新增 **伪装图片**功能（工具栏面具按钮）：两张图 → 两帧动画 WebP
+- 预设风格里「彩色」与「全彩色块」换位
 
 ### 1.6.4
 - 新增 **`.asp` 高压缩字符画格式**（导出 / 导入），规范见 [`docs/ASP_FORMAT.md`](docs/ASP_FORMAT.md)

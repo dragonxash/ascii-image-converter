@@ -46,6 +46,7 @@
     <string name="text_format_stats_plain">no color · %1$s</string>
     <string name="text_save_txt">Save TXT</string>
     <string name="text_share">Share TXT</string>
+    <string name="text_share_asp">Share .asp</string>
     <string name="toast_text_copied">ASCII art copied to clipboard</string>
     <string name="toast_text_saved">Saved to %1$s</string>
     <string name="toast_text_empty">No text result yet — pick an image first</string>
@@ -70,7 +71,7 @@
 
     <!-- Style settings -->
     <string name="settings_title">Style</string>
-    <string name="settings_preset">Preset</string>
+    <string name="settings_preset">Preset styles (swipe left/right)</string>
     <string name="settings_char_width">Char width</string>
     <string name="settings_char_width_value">%1$d cols</string>
     <string name="settings_quick_width_hint">Common widths — long-press to edit</string>
@@ -291,6 +292,7 @@
     <string name="output_format_png">PNG</string>
     <string name="output_format_jpg">JPG</string>
     <string name="output_format_bmp">BMP</string>
+    <string name="output_format_gif">GIF</string>
     <string name="style_original_width">Original size</string>
     <string name="import_export_asp">Export .asp</string>
     <string name="import_import_asp">Import .asp</string>
@@ -301,4 +303,49 @@
     <string name="toast_asp_imported">.asp imported</string>
     <string name="toast_asp_invalid">Not a valid .asp file</string>
     <string name="toast_asp_exporting">Compressing…</string>
+    <!-- Disguise -->
+    <string name="menu_disguise">Disguise</string>
+    <string name="disguise_title">Disguise as image</string>
+    <string name="disguise_desc">Pick two images: the outer image is frame 1 shown in chat preview, the hidden image is frame 2 revealed when the full image is opened. Both frames are real pictures.</string>
+    <string name="disguise_guide_text">Tap to view original</string>
+    <!-- Mirage tank mode (1.6.6) -->
+    <string name="disguise_mode_anim">2-frame animation</string>
+    <string name="disguise_mode_tank">Mirage tank</string>
+    <string name="disguise_tank_desc">Two images hidden in one static PNG: the RGB channels carry the inner image (what you see), the alpha channel carries the cover image (visible only over a flat background). Static PNG, so QQ will not transcode it.</string>
+    <string name="disguise_tank_pick_cover">Pick cover image</string>
+    <string name="disguise_tank_pick_inner">Pick inner image</string>
+    <string name="disguise_tank_cover_none">No cover image picked</string>
+    <string name="disguise_tank_inner_none">No inner image picked</string>
+    <string name="disguise_tank_swap">Swap cover / inner</string>
+    <string name="disguise_tank_colored">Full color output</string>
+    <string name="disguise_tank_weight_label">Inner mix weight (higher = better inner colors)</string>
+    <string name="disguise_tank_scale_inner_label">Inner level scale (lower = darker)</string>
+    <string name="disguise_tank_desat_inner_label">Inner desaturation (higher = closer to B&amp;W)</string>
+    <string name="disguise_tank_scale_cover_label">Cover level scale (higher = brighter)</string>
+    <string name="disguise_tank_desat_cover_label">Cover desaturation (reduces color interference)</string>
+    <string name="disguise_tank_preview_hint">Tap to switch preview: output / white / black</string>
+    <string name="disguise_tank_preview_output">Output (inner image)</string>
+    <string name="disguise_tank_preview_white">On white (cover image)</string>
+    <string name="disguise_tank_preview_black">On black (cover image)</string>
+    <string name="disguise_tank_save">Save PNG</string>
+    <string name="disguise_tank_saving">Generating…</string>
+    <string name="toast_tank_need_images">Pick a cover image and an inner image first</string>
+    <string name="toast_tank_done">Mirage tank image saved (%1$d KB)</string>
+    <string name="disguise_pick_real">Pick hidden image</string>
+    <string name="disguise_pick_mask">Pick outer image</string>
+    <string name="disguise_real_none">No hidden image picked</string>
+    <string name="disguise_mask_default">No outer image picked</string>
+    <string name="disguise_mask_generated">White guide page generated</string>
+    <string name="disguise_preview_hint">Tap the preview to switch images</string>
+    <string name="disguise_preview_outer">Outer image (preview) · tap to see hidden</string>
+    <string name="disguise_preview_hidden">Hidden image (on open) · tap to see outer</string>
+    <string name="disguise_dur1_label">Frame 1 duration (ms)</string>
+    <string name="disguise_dur2_label">Frame 2 duration (ms)</string>
+    <string name="disguise_generate">Generate &amp; save</string>
+    <string name="disguise_generating">Generating…</string>
+    <string name="toast_disguise_done">Saved (%1$d KB)</string>
+    <string name="toast_disguise_no_real">Pick a hidden image first</string>
+    <string name="toast_disguise_no_mask">Pick an outer image first</string>
+    <string name="toast_disguise_bad_dur">Frame durations must be integers 1–60000</string>
+    <string name="toast_disguise_failed">Generation failed</string>
 </resources>

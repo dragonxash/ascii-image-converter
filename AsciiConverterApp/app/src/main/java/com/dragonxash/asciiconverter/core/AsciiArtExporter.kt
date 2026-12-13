@@ -138,6 +138,23 @@ object AsciiArtExporter {
                     output
                 )
             }
+
+            OutputFormat.Gif -> {
+                // Android 没有 GIF 的 CompressFormat，走自研 GifEncoder：
+                // median-cut 量化 + Floyd-Steinberg 抖动 + LZW，单帧静态 GIF
+                val width = bitmap.width
+                val height = bitmap.height
+                val pixels = IntArray(width * height)
+                bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+                output.write(
+                    GifEncoder.encode(
+                        width,
+                        height,
+                        listOf(GifEncoder.Frame(pixels, delayCs = 10)),
+                        loop = 0
+                    )
+                )
+            }
         }
     }
 

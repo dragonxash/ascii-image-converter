@@ -37,6 +37,7 @@
     <string name="text_output_truncated">预览已截断，复制/保存的是完整文本</string>
     <string name="text_save_txt">存为 TXT</string>
     <string name="text_share">分享 TXT</string>
+    <string name="text_share_asp">分享 asp</string>
     <string name="toast_text_copied">字符画已复制到剪贴板</string>
     <string name="toast_text_saved">已保存到 %1$s</string>
     <string name="toast_text_empty">还没有文字结果，先选一张图</string>
@@ -72,7 +73,7 @@
 
     <!-- 样式设置 -->
     <string name="settings_title">样式设置</string>
-    <string name="settings_preset">预设风格</string>
+    <string name="settings_preset">预设风格（可左右滑动）</string>
     <string name="settings_char_width">字符宽度</string>
     <string name="settings_char_width_value">%1$d 列</string>
     <string name="settings_quick_width_hint">常用宽度长按修改</string>
@@ -293,6 +294,7 @@
     <string name="output_format_png">PNG</string>
     <string name="output_format_jpg">JPG</string>
     <string name="output_format_bmp">BMP</string>
+    <string name="output_format_gif">GIF</string>
     <string name="style_original_width">原始大小</string>
     <string name="import_export_asp">导出 asp</string>
     <string name="import_import_asp">导入 asp</string>
@@ -303,4 +305,49 @@
     <string name="toast_asp_imported">已导入 .asp</string>
     <string name="toast_asp_invalid">不是有效的 .asp 文件</string>
     <string name="toast_asp_exporting">正在压缩…</string>
+    <!-- 图片伪装 -->
+    <string name="menu_disguise">图片伪装</string>
+    <string name="disguise_title">图片伪装</string>
+    <string name="disguise_desc">选两张图：外显图是聊天预览看到的第一帧，隐藏图是点开原图后才显示的第二帧。两帧都是图片，生成两帧动画 WebP。</string>
+    <string name="disguise_guide_text">点开看原图</string>
+    <!-- 幻影坦克模式（1.6.6） -->
+    <string name="disguise_mode_anim">双帧动画</string>
+    <string name="disguise_mode_tank">幻影坦克</string>
+    <string name="disguise_tank_desc">一张静态图里藏两图：RGB 通道是里图（肉眼直接看），alpha 通道是表图（叠在纯色背景上才看得出）。这是静态 PNG，QQ 不会转码。</string>
+    <string name="disguise_tank_pick_cover">选择表图</string>
+    <string name="disguise_tank_pick_inner">选择里图</string>
+    <string name="disguise_tank_cover_none">未选择表图</string>
+    <string name="disguise_tank_inner_none">未选择里图</string>
+    <string name="disguise_tank_swap">表里图互换</string>
+    <string name="disguise_tank_colored">全彩输出</string>
+    <string name="disguise_tank_weight_label">里图混合权重（越高里图色彩越准）</string>
+    <string name="disguise_tank_scale_inner_label">里图色阶缩放（越低里图越暗）</string>
+    <string name="disguise_tank_desat_inner_label">里图去色（越高越接近黑白）</string>
+    <string name="disguise_tank_scale_cover_label">表图色阶缩放（越高表图越亮）</string>
+    <string name="disguise_tank_desat_cover_label">表图去色（减少表里色彩干扰）</string>
+    <string name="disguise_tank_preview_hint">点一下切换预览：输出图 / 白底 / 黑底</string>
+    <string name="disguise_tank_preview_output">输出图（里图）</string>
+    <string name="disguise_tank_preview_white">白底合成（表图）</string>
+    <string name="disguise_tank_preview_black">黑底合成（表图）</string>
+    <string name="disguise_tank_save">保存 PNG</string>
+    <string name="disguise_tank_saving">正在生成…</string>
+    <string name="toast_tank_need_images">先选好表图和里图</string>
+    <string name="toast_tank_done">已保存幻影坦克图（%1$d KB）</string>
+    <string name="disguise_pick_real">选择隐藏图</string>
+    <string name="disguise_pick_mask">选择外显图</string>
+    <string name="disguise_real_none">未选择隐藏图</string>
+    <string name="disguise_mask_default">未选择外显图</string>
+    <string name="disguise_mask_generated">已生成白底引导页</string>
+    <string name="disguise_preview_hint">点一下图片切换预览</string>
+    <string name="disguise_preview_outer">外显图（预览）· 点一下看隐藏图</string>
+    <string name="disguise_preview_hidden">隐藏图（点开显示）· 点一下看外显图</string>
+    <string name="disguise_dur1_label">第一帧停留（毫秒）</string>
+    <string name="disguise_dur2_label">第二帧停留（毫秒）</string>
+    <string name="disguise_generate">生成并保存</string>
+    <string name="disguise_generating">正在生成…</string>
+    <string name="toast_disguise_done">已保存（%1$d KB）</string>
+    <string name="toast_disguise_no_real">请先选择隐藏图</string>
+    <string name="toast_disguise_no_mask">请先选择外显图</string>
+    <string name="toast_disguise_bad_dur">帧停留时长需为 1~60000 的整数</string>
+    <string name="toast_disguise_failed">生成失败</string>
 </resources>

@@ -42,3 +42,11 @@ local.properties
 .DS_Store
 Thumbs.db
 *.tmp
+
+# ============================================================
+# 桌面验证产物（tools/verify-mirage）
+#   素材与参考图全部现场生成（make_samples.py / mirage_ref.py），
+#   编译输出和每次跑出来的图片都不入库，仓库保持自包含且轻量。
+# ============================================================
+tools/verify-mirage/out/
+tools/verify-mirage/*.png

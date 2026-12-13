@@ -40,7 +40,14 @@ enum class OutputFormat(
      * （见 [BmpEncoder]）。体积最大（未压缩 = 宽×高×3 字节），
      * 但对逐像素处理的流程最省事——不用解码器也能读。
      */
-    Bmp(R.string.output_format_bmp, "image/bmp", "_ascii.bmp");
+    Bmp(R.string.output_format_bmp, "image/bmp", "_ascii.bmp"),
+
+    /**
+     * GIF：Android 同样没有 GIF 编码 API，走自己写的 [GifEncoder]
+     * （median-cut 量化 + 抖动 + LZW）。静态图就是单帧 GIF；
+     * QQ 发 GIF 不会被转码——伪装动画正是看中了这一点。
+     */
+    Gif(R.string.output_format_gif, "image/gif", "_ascii.gif");
 
     companion object {
 

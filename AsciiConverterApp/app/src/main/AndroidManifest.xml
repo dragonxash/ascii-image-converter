@@ -41,19 +41,37 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- 图库「打开方式」 -->
+            <!-- 图库/文件管理器「打开方式」：图片 / TXT / .asp，选中后自动导入 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/x-ascii-picture" />
             </intent-filter>
 
-            <!-- 其他应用「分享到」 -->
+            <!-- 文件管理器常把 .asp/.txt 标成 octet-stream，用扩展名兜底 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:pathPattern=".*\\.asp" />
+                <data android:pathPattern=".*\\.ASP" />
+                <data android:pathPattern=".*\\.txt" />
+                <data android:pathPattern=".*\\.TXT" />
+            </intent-filter>
+
+            <!-- 其他应用「分享到」：图片 / TXT / .asp -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/x-ascii-picture" />
             </intent-filter>
 
         </activity>

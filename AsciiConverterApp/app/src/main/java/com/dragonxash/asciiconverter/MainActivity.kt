@@ -9,7 +9,9 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -24,6 +26,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -52,11 +55,14 @@ import com.dragonxash.asciiconverter.core.ContentStreams
 import com.dragonxash.asciiconverter.core.Diagnostics
 import com.dragonxash.asciiconverter.core.DitherFamily
 import com.dragonxash.asciiconverter.core.DitherMode
+import com.dragonxash.asciiconverter.core.MirageTank
+import com.dragonxash.asciiconverter.core.MirageTankImages
 import com.dragonxash.asciiconverter.core.OutputFormat
 import com.dragonxash.asciiconverter.core.Pc98Quantizer
 import com.dragonxash.asciiconverter.core.PictureDecoder
 import com.dragonxash.asciiconverter.core.Preset
 import com.dragonxash.asciiconverter.core.SourceCache
+import com.dragonxash.asciiconverter.core.WebpDisguise
 import com.dragonxash.asciiconverter.core.TextSource
 import com.dragonxash.asciiconverter.core.UpdateChecker
 import com.dragonxash.asciiconverter.databinding.ActivityMainBinding
@@ -66,6 +72,8 @@ import com.dragonxash.asciiconverter.databinding.DialogStyleBinding
 import com.dragonxash.asciiconverter.databinding.DialogTextOutputBinding
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -160,6 +168,54 @@ class MainActivity : BaseActivity() {
     /** 「导入文字」面板，开着的时候才不为 null（还没解析的文本在里面）。 */
     private var importSheetBinding: DialogImportTextBinding? = null
 
+    /** 「图片伪装」面板里的两个文件名标签，面板开着时才不为 null（选图后回显用）。 */
+    private var disguiseRealNameTv: TextView? = null
+    private var disguiseMaskNameTv: TextView? = null
+
+    /** 伪装面板的预览框：显示外显图，点一下切隐藏图，再点切回。 */
+    private var disguisePreviewIv: ImageView? = null
+    private var disguisePreviewLabelTv: TextView? = null
+    private var disguiseShowingOuter = true
+
+    /** 伪装功能选定的隐藏图（点开原图才显示的画面）。 */
+    private var disguiseRealUri: Uri? = null
+
+    /** 伪装功能选定的外显图（聊天预览显示的画面）。 */
+    private var disguiseMaskUri: Uri? = null
+
+    /** 选图时顺手解码好的 bitmap，预览和生成共用，避免重复解码大图。 */
+    private var disguiseRealBitmap: Bitmap? = null
+    private var disguiseMaskBitmap: Bitmap? = null
+
+    /**
+     * 外显图是否为长按按钮自动生成的白底引导页（没有对应 Uri，标签要特殊显示）。
+     * 一旦重新通过选图器选图就复位。
+     */
+    private var disguiseMaskGenerated = false
+
+    /** 伪装面板当前是否处于「幻影坦克」模式。 */
+    private var disguiseModeTank = false
+
+    /** 幻影坦克预览模式：0=输出图，1=白底合成，2=黑底合成。 */
+    private var tankPreviewMode = 0
+
+    /** 幻影坦克最近一次算出的结果像素（ARGB）与尺寸。 */
+    private var tankResultPixels: IntArray? = null
+    private var tankResultWidth = 0
+    private var tankResultHeight = 0
+
+    /** 幻影坦克参数（滑块驱动）。 */
+    private var tankParams = MirageTank.Params()
+
+    /** 幻影坦克重算任务：滑块连续拖动时用它做防抖，避免反复重算。 */
+    private var tankJob: Job? = null
+
+    /** 幻影坦克模式下的面板控件引用，关闭面板时清空。 */
+    private var disguiseTankPreviewIv: ImageView? = null
+    private var disguiseTankPreviewLabelTv: TextView? = null
+    private var disguiseTankCoverNameTv: TextView? = null
+    private var disguiseTankInnerNameTv: TextView? = null
+
     /** 文本输出格式（纯字符 / 16 色 / 真彩），跟着设置持久化。 */
     private var textFormat: AnsiTextFormat = AnsiTextFormat.Plain
 
@@ -239,6 +295,60 @@ class MainActivity : BaseActivity() {
     }
 
     // endregion
+
+    /** 图片伪装：选隐藏图。 */
+    private val disguiseRealLauncher = registerForActivityResult(
+        PersistableOpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            disguiseRealUri = uri
+            updateDisguiseLabels()
+            preloadDisguiseBitmap(uri, isOuter = false)
+        }
+    }
+
+    /** 图片伪装：选外显图。 */
+    private val disguiseMaskLauncher = registerForActivityResult(
+        PersistableOpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            disguiseMaskUri = uri
+            disguiseMaskGenerated = false
+            updateDisguiseLabels()
+            preloadDisguiseBitmap(uri, isOuter = true)
+        }
+    }
+
+    /** 选完图立刻解码并缓存，同时刷新预览框（不会重复解码）。 */
+    private fun preloadDisguiseBitmap(uri: Uri, isOuter: Boolean) {
+        lifecycleScope.launch {
+            val bitmap = try {
+                withContext(Dispatchers.IO) { decodeDisguiseBitmap(uri) }
+            } catch (e: Throwable) {
+                toast(getString(R.string.toast_disguise_failed) +
+                    "：" + (e.message ?: e.javaClass.simpleName))
+                return@launch
+            }
+            if (isOuter) disguiseMaskBitmap = bitmap else disguiseRealBitmap = bitmap
+            refreshDisguisePreview()
+            if (disguiseModeTank) {
+                updateTankLabels()
+                recomputeTank()
+            }
+        }
+    }
 
     /** 打开 .txt 文件当字符画输入。 */
     private val openTxtLauncher = registerForActivityResult(
@@ -492,6 +602,11 @@ class MainActivity : BaseActivity() {
                     true
                 }
 
+                R.id.action_disguise -> {
+                    showDisguiseSheet()
+                    true
+                }
+
                 R.id.action_text_output -> {
                     showTextOutputSheet()
                     true
@@ -714,14 +829,64 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    /** 外部传入文件的种类。 */
+    private enum class ExternalKind { IMAGE, TEXT, ASP }
+
+    /**
+     * 从「打开方式 / 分享到」进来的文件按内容分流：图片、文本、.asp。
+     *
+     * 文件管理器经常把 .asp 和 .txt 一律标成 octet-stream，光看 MIME 会认错，
+     * 所以先读前 4 字节认 ASP1 魔数（最可靠），再退回文件名后缀和 MIME。
+     */
+    private suspend fun classifyExternalUri(uri: Uri, mimeHint: String?): ExternalKind =
+        withContext(Dispatchers.IO) {
+            val head = runCatching { ContentStreams.readBytes(applicationContext, uri, 4) }.getOrNull()
+            if (head != null && head.size >= 4 &&
+                head[0] == 'A'.code.toByte() && head[1] == 'S'.code.toByte() &&
+                head[2] == 'P'.code.toByte() && head[3] == '1'.code.toByte()
+            ) {
+                return@withContext ExternalKind.ASP
+            }
+            val name = runCatching { PictureDecoder.queryDisplayName(applicationContext, uri) }.getOrNull()
+                ?: uri.lastPathSegment.orEmpty()
+            val mime = mimeHint?.takeIf { it.isNotBlank() }
+                ?: runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
+            when {
+                name.endsWith(".asp", ignoreCase = true) || mime == AspFormat.MIME_TYPE ->
+                    ExternalKind.ASP
+                name.endsWith(".txt", ignoreCase = true) ||
+                    name.endsWith(".text", ignoreCase = true) ||
+                    mime.startsWith("text/") -> ExternalKind.TEXT
+                else -> ExternalKind.IMAGE
+            }
+        }
+
     private fun handleIntent(intent: Intent?) {
+        if (intent == null) {
+            return
+        }
         // 外部调起拿到的是别的应用给的 Uri，读图失败很正常，别让它把界面掀了。
-        // 解析 Uri 本身出错走 reportError；真正的读取失败在 loadImage 内部处理，
-        // 那边会弹一个带「换文件浏览器重选」的提示。
+        // 解析 Uri 本身出错走 reportError；真正的读取失败在各 load* 内部处理。
         val uri = runCatching { extractInputUri(intent) }
-            .onFailure { reportError(it, "读取外部传入的图片") }
-            .getOrNull() ?: return
-        loadImage(uri, null)
+            .onFailure { reportError(it, "读取外部传入的文件") }
+            .getOrNull()
+        if (uri == null) {
+            // 别的 App 把纯文本直接分享过来（没有文件 Uri）：当字符画导入
+            if (intent.action == Intent.ACTION_SEND) {
+                val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
+                if (!shared.isNullOrBlank()) {
+                    applyImportedText(shared)
+                }
+            }
+            return
+        }
+        lifecycleScope.launch {
+            when (classifyExternalUri(uri, intent.type)) {
+                ExternalKind.ASP -> loadAspIntoImportSheet(uri)
+                ExternalKind.TEXT -> loadTxtIntoImportSheet(uri)
+                ExternalKind.IMAGE -> loadImage(uri, null)
+            }
+        }
     }
 
     private fun extractInputUri(intent: Intent?): Uri? {
@@ -989,7 +1154,7 @@ class MainActivity : BaseActivity() {
         lifecycleScope.launch {
             val decoded = withContext(Dispatchers.IO) {
                 runCatching {
-                    contentResolver.openInputStream(uri)?.use { AspFormat.decode(it.readBytes()) }
+                    AspFormat.decode(ContentStreams.readBytes(applicationContext, uri))
                 }.getOrNull()
             }
             if (decoded == null) {
@@ -1070,6 +1235,453 @@ class MainActivity : BaseActivity() {
             }
         }
     }
+
+    // region 图片伪装
+
+    private fun showDisguiseSheet() {
+        // 不走 viewBinding 生成的 DialogDisguiseBinding——这个布局的绑定类在本工程
+        // 的 Kotlin 编译里始终解析不到（生成正常、其他 binding 正常，唯独它不行），
+        // 手动 findViewById 稳定且无依赖。
+        val content = layoutInflater.inflate(R.layout.dialog_disguise, null)
+        val realNameTv = content.findViewById<TextView>(R.id.disguise_real_name_tv)
+        val maskNameTv = content.findViewById<TextView>(R.id.disguise_mask_name_tv)
+        val dur1Et = content.findViewById<EditText>(R.id.disguise_dur1_et)
+        val dur2Et = content.findViewById<EditText>(R.id.disguise_dur2_et)
+        val pickRealBtn = content.findViewById<MaterialButton>(R.id.disguise_pick_real_btn)
+        val pickMaskBtn = content.findViewById<MaterialButton>(R.id.disguise_pick_mask_btn)
+        val generateBtn = content.findViewById<MaterialButton>(R.id.disguise_generate_btn)
+        val previewFrame = content.findViewById<View>(R.id.disguise_preview_frame)
+        val previewIv = content.findViewById<ImageView>(R.id.disguise_preview_iv)
+        val previewLabel = content.findViewById<TextView>(R.id.disguise_preview_label_tv)
+
+        // 幻影坦克模式的控件
+        val modeGroup = content.findViewById<MaterialButtonToggleGroup>(R.id.disguise_mode_group)
+        val animPanel = content.findViewById<View>(R.id.disguise_anim_panel)
+        val tankPanel = content.findViewById<View>(R.id.disguise_tank_panel)
+        val tankPickCoverBtn = content.findViewById<MaterialButton>(R.id.disguise_tank_pick_cover_btn)
+        val tankPickInnerBtn = content.findViewById<MaterialButton>(R.id.disguise_tank_pick_inner_btn)
+        val tankSwapBtn = content.findViewById<MaterialButton>(R.id.disguise_tank_swap_btn)
+        val tankColoredSw = content.findViewById<MaterialSwitch>(R.id.disguise_tank_colored_sw)
+        val tankWeightSb = content.findViewById<SeekBar>(R.id.disguise_tank_weight_sb)
+        val tankWeightTv = content.findViewById<TextView>(R.id.disguise_tank_weight_tv)
+        val tankScaleInnerSb = content.findViewById<SeekBar>(R.id.disguise_tank_scale_inner_sb)
+        val tankScaleInnerTv = content.findViewById<TextView>(R.id.disguise_tank_scale_inner_tv)
+        val tankDesatInnerSb = content.findViewById<SeekBar>(R.id.disguise_tank_desat_inner_sb)
+        val tankDesatInnerTv = content.findViewById<TextView>(R.id.disguise_tank_desat_inner_tv)
+        val tankScaleCoverSb = content.findViewById<SeekBar>(R.id.disguise_tank_scale_cover_sb)
+        val tankScaleCoverTv = content.findViewById<TextView>(R.id.disguise_tank_scale_cover_tv)
+        val tankDesatCoverSb = content.findViewById<SeekBar>(R.id.disguise_tank_desat_cover_sb)
+        val tankDesatCoverTv = content.findViewById<TextView>(R.id.disguise_tank_desat_cover_tv)
+        val tankSaveBtn = content.findViewById<MaterialButton>(R.id.disguise_tank_save_btn)
+        val tankPreviewFrame = content.findViewById<View>(R.id.disguise_tank_preview_frame)
+        val tankPreviewIv = content.findViewById<ImageView>(R.id.disguise_tank_preview_iv)
+        val tankPreviewLabel = content.findViewById<TextView>(R.id.disguise_tank_preview_label_tv)
+        val tankCoverNameTv = content.findViewById<TextView>(R.id.disguise_tank_cover_name_tv)
+        val tankInnerNameTv = content.findViewById<TextView>(R.id.disguise_tank_inner_name_tv)
+
+        disguiseRealNameTv = realNameTv
+        disguiseMaskNameTv = maskNameTv
+        disguisePreviewIv = previewIv
+        disguisePreviewLabelTv = previewLabel
+        disguiseTankPreviewIv = tankPreviewIv
+        disguiseTankPreviewLabelTv = tankPreviewLabel
+        disguiseTankCoverNameTv = tankCoverNameTv
+        disguiseTankInnerNameTv = tankInnerNameTv
+        disguiseShowingOuter = true
+
+        val dialog = BottomSheetDialog(this)
+        dialog.setContentView(content)
+        dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            ?.setBackgroundColor(ContextCompat.getColor(this, R.color.bg_surface_high))
+        // 图标本身也演示一次伪装：面板打开（哭脸）→ 换成笑脸，关掉再换回来
+        binding.toolBar.menu.findItem(R.id.action_disguise)
+            ?.setIcon(R.drawable.ic_action_mask_happy)
+        dialog.setOnDismissListener {
+            disguiseRealNameTv = null
+            disguiseMaskNameTv = null
+            disguisePreviewIv = null
+            disguisePreviewLabelTv = null
+            disguiseTankPreviewIv = null
+            disguiseTankPreviewLabelTv = null
+            disguiseTankCoverNameTv = null
+            disguiseTankInnerNameTv = null
+            tankJob?.cancel()
+            binding.toolBar.menu.findItem(R.id.action_disguise)
+                ?.setIcon(R.drawable.ic_action_mask_sad)
+        }
+
+        dur1Et.setText("500")
+        dur2Et.setText("8000")
+        updateDisguiseLabels()
+        refreshDisguisePreview()
+
+        pickRealBtn.clicks { disguiseRealLauncher.launch(arrayOf("image/*")) }
+        pickMaskBtn.clicks { disguiseMaskLauncher.launch(arrayOf("image/*")) }
+        // 长按「选择外显图」：按隐藏图比例自动生成白底引导页（正中一行"点开看原图"）
+        pickMaskBtn.setOnLongClickListener { generateWhiteOuter(); true }
+        previewFrame.clicks {
+            disguiseShowingOuter = !disguiseShowingOuter
+            refreshDisguisePreview()
+        }
+        generateBtn.clicks { generateDisguise(dur1Et, dur2Et) }
+
+        // ---------- 幻影坦克模式 ----------
+        modeGroup.check(R.id.disguise_mode_anim_btn)
+        modeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val tank = checkedId == R.id.disguise_mode_tank_btn
+            disguiseModeTank = tank
+            animPanel.visibility = if (tank) View.GONE else View.VISIBLE
+            tankPanel.visibility = if (tank) View.VISIBLE else View.GONE
+            if (tank) {
+                updateTankLabels()
+                recomputeTank()
+            }
+        }
+
+        tankPickCoverBtn.clicks { disguiseMaskLauncher.launch(arrayOf("image/*")) }
+        tankPickInnerBtn.clicks { disguiseRealLauncher.launch(arrayOf("image/*")) }
+        // 长按「选择表图」同样能自动生成白底引导页当表图
+        tankPickCoverBtn.setOnLongClickListener { generateWhiteOuter(); true }
+        tankSwapBtn.clicks { swapTankImages() }
+        tankSaveBtn.clicks { saveTankResult() }
+        tankPreviewFrame.clicks {
+            tankPreviewMode = (tankPreviewMode + 1) % 3
+            updateTankPreview()
+        }
+
+        tankColoredSw.isChecked = tankParams.isColored
+        tankColoredSw.setOnCheckedChangeListener { _, checked ->
+            tankParams = tankParams.copy(isColored = checked)
+            recomputeTank()
+        }
+
+        tankWeightSb.progress = (tankParams.weightInner * 100).toInt()
+        tankScaleInnerSb.progress = (tankParams.scaleInner * 100).toInt()
+        tankDesatInnerSb.progress = (tankParams.desatInner * 100).toInt()
+        tankScaleCoverSb.progress = (tankParams.scaleCover * 100).toInt()
+        tankDesatCoverSb.progress = (tankParams.desatCover * 100).toInt()
+
+        val paramListener = object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                tankParams = tankParams.copy(
+                    weightInner = progress / 100.0,
+                    scaleInner = tankScaleInnerSb.progress / 100.0,
+                    desatInner = tankDesatInnerSb.progress / 100.0,
+                    scaleCover = tankScaleCoverSb.progress / 100.0,
+                    desatCover = tankDesatCoverSb.progress / 100.0
+                )
+                updateTankParamLabels(
+                    tankWeightTv, tankScaleInnerTv, tankDesatInnerTv,
+                    tankScaleCoverTv, tankDesatCoverTv
+                )
+                if (fromUser) recomputeTank()
+            }
+
+            override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                recomputeTank()
+            }
+        }
+        listOf(
+            tankWeightSb, tankScaleInnerSb, tankDesatInnerSb,
+            tankScaleCoverSb, tankDesatCoverSb
+        ).forEach { it.setOnSeekBarChangeListener(paramListener) }
+        updateTankParamLabels(
+            tankWeightTv, tankScaleInnerTv, tankDesatInnerTv,
+            tankScaleCoverTv, tankDesatCoverTv
+        )
+
+        dialog.show()
+    }
+
+    /** 幻影坦克：表图/里图互换（换的是图本身，参数不变）。 */
+    private fun swapTankImages() {
+        val bitmapTmp = disguiseMaskBitmap
+        disguiseMaskBitmap = disguiseRealBitmap
+        disguiseRealBitmap = bitmapTmp
+        val uriTmp = disguiseMaskUri
+        disguiseMaskUri = disguiseRealUri
+        disguiseRealUri = uriTmp
+        disguiseMaskGenerated = false
+        updateDisguiseLabels()
+        updateTankLabels()
+        refreshDisguisePreview()
+        recomputeTank()
+    }
+
+    /** 幻影坦克：刷新表图/里图的文件名标签。 */
+    private fun updateTankLabels() {
+        val coverTv = disguiseTankCoverNameTv ?: return
+        val innerTv = disguiseTankInnerNameTv ?: return
+        lifecycleScope.launch {
+            val coverName = disguiseMaskUri?.let { queryDisguiseDisplayName(it) } ?: ""
+            val innerName = disguiseRealUri?.let { queryDisguiseDisplayName(it) } ?: ""
+            coverTv.text = when {
+                disguiseMaskGenerated -> getString(R.string.disguise_mask_generated)
+                else -> coverName.ifBlank { getString(R.string.disguise_tank_cover_none) }
+            }
+            innerTv.text = innerName.ifBlank { getString(R.string.disguise_tank_inner_none) }
+        }
+    }
+
+    /** 幻影坦克：参数数值显示。 */
+    private fun updateTankParamLabels(
+        weightTv: TextView?,
+        scaleInnerTv: TextView?,
+        desatInnerTv: TextView?,
+        scaleCoverTv: TextView?,
+        desatCoverTv: TextView?
+    ) {
+        weightTv?.text = String.format("%.2f", tankParams.weightInner)
+        scaleInnerTv?.text = String.format("%.2f", tankParams.scaleInner)
+        desatInnerTv?.text = String.format("%.2f", tankParams.desatInner)
+        scaleCoverTv?.text = String.format("%.2f", tankParams.scaleCover)
+        desatCoverTv?.text = String.format("%.2f", tankParams.desatCover)
+    }
+
+    /**
+     * 幻影坦克重算：里图定画布尺寸，表图居中裁切对齐，然后跑算法。
+     * 拖滑块时靠 [tankJob] 防抖——1200×1200 的运算不轻，每帧都算会拖。
+     */
+    private fun recomputeTank() {
+        val cover = disguiseMaskBitmap ?: return
+        val inner = disguiseRealBitmap ?: return
+        tankJob?.cancel()
+        tankJob = lifecycleScope.launch {
+            delay(120)
+            val params = tankParams
+            val result = withContext(Dispatchers.Default) {
+                val scaledInner = MirageTankImages.scaleInner(inner)
+                val w = scaledInner.width
+                val h = scaledInner.height
+                val croppedCover = MirageTankImages.coverCrop(cover, w, h)
+                val pixels = MirageTank.generate(
+                    MirageTankImages.toArgb(scaledInner),
+                    MirageTankImages.toArgb(croppedCover),
+                    w, h, params
+                )
+                Triple(pixels, w, h)
+            }
+            tankResultPixels = result.first
+            tankResultWidth = result.second
+            tankResultHeight = result.third
+            updateTankPreview()
+        }
+    }
+
+    /** 幻影坦克预览：输出图 / 白底合成 / 黑底合成 三选一。 */
+    private fun updateTankPreview() {
+        val iv = disguiseTankPreviewIv ?: return
+        val label = disguiseTankPreviewLabelTv ?: return
+        val pixels = tankResultPixels ?: return
+        val shown = when (tankPreviewMode) {
+            1 -> MirageTank.compositeOver(0xFFFFFFFF.toInt(), pixels)
+            2 -> MirageTank.compositeOver(0xFF000000.toInt(), pixels)
+            else -> pixels
+        }
+        val bitmap = MirageTankImages.fromArgb(shown, tankResultWidth, tankResultHeight)
+        iv.setImageBitmap(bitmap)
+        label.text = getString(
+            when (tankPreviewMode) {
+                1 -> R.string.disguise_tank_preview_white
+                2 -> R.string.disguise_tank_preview_black
+                else -> R.string.disguise_tank_preview_output
+            }
+        )
+    }
+
+    /** 幻影坦克：保存结果（PNG，带 alpha 通道——alpha 里就是表图）。 */
+    private fun saveTankResult() {
+        val pixels = tankResultPixels ?: run {
+            toast(getString(R.string.toast_tank_need_images))
+            return
+        }
+        val w = tankResultWidth
+        val h = tankResultHeight
+        toast(getString(R.string.disguise_tank_saving))
+        lifecycleScope.launch {
+            try {
+                val bitmap = withContext(Dispatchers.Default) {
+                    MirageTankImages.fromArgb(pixels, w, h)
+                }
+                val bytes = withContext(Dispatchers.IO) {
+                    val out = java.io.ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    out.toByteArray()
+                }
+                val name = "mirage_${System.currentTimeMillis()}.png"
+                val where = withContext(Dispatchers.IO) {
+                    saveToDownloads(name, bytes, "image/png")
+                }
+                toast(
+                    getString(R.string.toast_tank_done, bytes.size / 1024) + "\n" + where
+                )
+            } catch (e: Throwable) {
+                toast(
+                    getString(R.string.toast_disguise_failed) +
+                        "：" + (e.message ?: e.javaClass.simpleName)
+                )
+            }
+        }
+    }
+
+    /** 刷新预览框：按当前切换状态显示外显图或隐藏图。 */
+    private fun refreshDisguisePreview() {
+        val iv = disguisePreviewIv ?: return
+        val label = disguisePreviewLabelTv ?: return
+        val showingOuter = disguiseShowingOuter
+        val bitmap = if (showingOuter) disguiseMaskBitmap else disguiseRealBitmap
+        if (bitmap != null) {
+            iv.setImageBitmap(bitmap)
+        } else {
+            iv.setImageResource(R.drawable.ic_action_mask_sad)
+        }
+        label.text = getString(
+            if (showingOuter) R.string.disguise_preview_outer
+            else R.string.disguise_preview_hidden
+        )
+    }
+
+    /**
+     * 长按「选择外显图」触发的自动生成：按隐藏图的长宽比造一张白底图，
+     * 正中一行「点开看原图」——即钓鱼 WebP 第 1 帧那种引导页，免得每次手动选。
+     * 尺寸直接取隐藏图的解码尺寸（maxSize=1440 内），比例天然一致。
+     */
+    private fun generateWhiteOuter() {
+        val hidden = disguiseRealBitmap ?: run {
+            toast(getString(R.string.toast_disguise_no_real))
+            return
+        }
+        val w = hidden.width
+        val h = hidden.height
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF444444.toInt()
+            textAlign = Paint.Align.CENTER
+            textSize = (minOf(w, h) * 0.09f).coerceIn(28f, 120f)
+        }
+        val text = getString(R.string.disguise_guide_text)
+        val baseline = h / 2f - (paint.descent() + paint.ascent()) / 2f
+        canvas.drawText(text, w / 2f, baseline, paint)
+
+        disguiseMaskBitmap = bmp
+        disguiseMaskGenerated = true
+        disguiseMaskUri = null
+        updateDisguiseLabels()
+        refreshDisguisePreview()
+        if (disguiseModeTank) {
+            updateTankLabels()
+            recomputeTank()
+        }
+        toast(getString(R.string.disguise_mask_generated))
+    }
+
+    /** 选图后把文件名显示到面板上（面板没开着就不刷）。 */
+    private fun updateDisguiseLabels() {
+        val realTv = disguiseRealNameTv ?: return
+        val maskTv = disguiseMaskNameTv ?: return
+        lifecycleScope.launch {
+            val realName = disguiseRealUri?.let { queryDisguiseDisplayName(it) } ?: ""
+            val maskName = disguiseMaskUri?.let { queryDisguiseDisplayName(it) } ?: ""
+            realTv.text = realName.ifBlank { getString(R.string.disguise_real_none) }
+            maskTv.text = when {
+                disguiseMaskGenerated -> getString(R.string.disguise_mask_generated)
+                else -> maskName.ifBlank { getString(R.string.disguise_mask_default) }
+            }
+        }
+    }
+
+    private suspend fun queryDisguiseDisplayName(uri: Uri): String =
+        withContext(Dispatchers.IO) {
+            PictureDecoder.queryDisplayName(applicationContext, uri) ?: uri.lastPathSegment ?: ""
+        }
+
+    private fun generateDisguise(dur1Et: EditText, dur2Et: EditText) {
+        val hidden = disguiseRealBitmap ?: run {
+            toast(getString(R.string.toast_disguise_no_real))
+            return
+        }
+        val outer = disguiseMaskBitmap ?: run {
+            toast(getString(R.string.toast_disguise_no_mask))
+            return
+        }
+        val firstDurationMs = dur1Et.text.toString().trim().toIntOrNull()
+        val secondDurationMs = dur2Et.text.toString().trim().toIntOrNull()
+        if (firstDurationMs == null || secondDurationMs == null) {
+            toast(getString(R.string.toast_disguise_bad_dur))
+            return
+        }
+        toast(getString(R.string.disguise_generating))
+        lifecycleScope.launch {
+            try {
+                // 输出动画 WebP，和最初那张钓鱼样本的格式/帧结构完全一致。
+                // 两帧都是真图片：外显图当第 1 帧（预览看到，同时定分辨率），
+                // 隐藏图当第 2 帧（点开后看到），强制缩放到外显图尺寸。
+                // 注意：QQ 走「图片」方式发送会把动画 WebP 压成静态图（只剩第 1 帧），
+                // 要用「文件」方式发送才能保住两帧。
+                val webp = withContext(Dispatchers.Default) {
+                    WebpDisguise.encode(outer, hidden, firstDurationMs, secondDurationMs)
+                }
+                val name = "disguise_${System.currentTimeMillis()}${WebpDisguise.EXTENSION}"
+                val where = withContext(Dispatchers.IO) {
+                    saveToDownloads(name, webp, WebpDisguise.MIME_TYPE)
+                }
+                val frames = WebpDisguise.countFrames(webp)
+                toast(
+                    getString(R.string.toast_disguise_done, webp.size / 1024) +
+                        " · ${frames}帧\n" + where
+                )
+            } catch (e: Throwable) {
+                toast(
+                    getString(R.string.toast_disguise_failed) +
+                        "：" + (e.message ?: e.javaClass.simpleName)
+                )
+            }
+        }
+    }
+
+    /**
+     * 伪装图的解码上限比主图（2400）小：动画 WebP 两帧都要塞进包里，
+     * 太大体积会爆，1440 对聊天场景绰绰有余。
+     */
+    private suspend fun decodeDisguiseBitmap(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+        val local = SourceCache.materialize(applicationContext, uri)
+        PictureDecoder.decode(local, maxSize = 1440)
+    }
+
+    /** 照 exportAsp 的模式写系统 Downloads，写不进去时落 App 专属目录。 */
+    private suspend fun saveToDownloads(name: String, bytes: ByteArray, mime: String): String =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    }
+                }
+                val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                } else {
+                    MediaStore.Files.getContentUri("external")
+                }
+                val url = contentResolver.insert(collection, values)
+                    ?: error("系统没给出文件位置")
+                contentResolver.openOutputStream(url)?.use { it.write(bytes) }
+                    ?: error("打不开输出流")
+                "Download/$name"
+            }.getOrElse {
+                val dir = getExternalFilesDir(null) ?: filesDir
+                val file = File(dir, name)
+                file.writeBytes(bytes)
+                file.absolutePath
+            }
+        }
+
+    // endregion
 
     /** 「导入文字」面板：粘贴或打开 txt，生成图片。 */
     private fun showImportSheet() {
@@ -1257,6 +1869,14 @@ class MainActivity : BaseActivity() {
             }
         }
         sheetBinding.textShareBtn.clicks { textForFormat()?.let { shareTextFile(it) } }
+        sheetBinding.textShareAspBtn.clicks {
+            val text = textForFormat()
+            if (text.isNullOrBlank()) {
+                toast(getString(R.string.toast_import_empty))
+            } else {
+                shareAsp(text, options.charLineWidth)
+            }
+        }
 
         dialog.show()
     }
@@ -2169,6 +2789,34 @@ class MainActivity : BaseActivity() {
                 startActivity(Intent.createChooser(intent, getString(R.string.text_share)))
             } catch (e: Throwable) {
                 reportError(e, "分享 TXT")
+            }
+        }
+    }
+
+    /**
+     * 把字符画编码成 .asp 当文件分享出去，走 cache + FileProvider，不需要权限。
+     * 接收方如果是本 App，会凭 intent-filter 自动解压导入（见 [handleIntent]）。
+     */
+    private fun shareAsp(text: String, columns: Int) {
+        lifecycleScope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val encoded = AspFormat.encode(text, columns)
+                    val out = File(
+                        AsciiArtExporter.exportCacheDir(applicationContext),
+                        "ascii_${System.currentTimeMillis()}${AspFormat.EXTENSION}"
+                    )
+                    out.writeBytes(encoded.bytes)
+                    out
+                }
+                val intent = AsciiArtExporter.createShareIntent(
+                    this@MainActivity,
+                    file,
+                    AspFormat.MIME_TYPE
+                )
+                startActivity(Intent.createChooser(intent, getString(R.string.text_share_asp)))
+            } catch (e: Throwable) {
+                reportError(e, "分享 ASP")
             }
         }
     }

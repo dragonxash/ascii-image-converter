@@ -17,8 +17,14 @@ enum class Preset(@param:StringRes val titleRes: Int) {
     /** 米白底黑字，用字符反转把亮暗对调，看起来像报纸插图。 */
     Newspaper(R.string.preset_newspaper),
 
-    /** 用原图颜色画字符，彩色。 */
-    Colorful(R.string.preset_colorful),
+    /**
+     * 全彩色块马赛克：和 [Pc98] 一样是色块呈现，但**不做 16 色量化**。
+     *
+     * 原图每一格是什么颜色就画什么颜色，中间色也不用抖动去糊——
+     * 相当于降采样成一张高彩马赛克，用来跟 PC-98 的 16 色效果直接对照。
+     * 列数故意和 [Pc98] 保持一致，这样两者只有"限不限色"这一个变量。
+     */
+    FullColor(R.string.preset_fullcolor),
 
     /** 低密度纯字符，适合当头像。 */
     Minimal(R.string.preset_minimal),
@@ -34,14 +40,8 @@ enum class Preset(@param:StringRes val titleRes: Int) {
      */
     Pc98(R.string.preset_pc98),
 
-    /**
-     * 全彩色块马赛克：和 [Pc98] 一样是色块呈现，但**不做 16 色量化**。
-     *
-     * 原图每一格是什么颜色就画什么颜色，中间色也不用抖动去糊——
-     * 相当于降采样成一张高彩马赛克，用来跟 PC-98 的 16 色效果直接对照。
-     * 列数故意和 [Pc98] 保持一致，这样两者只有"限不限色"这一个变量。
-     */
-    FullColor(R.string.preset_fullcolor),
+    /** 用原图颜色画字符，彩色。 */
+    Colorful(R.string.preset_colorful),
 
     /** 手动调过参数。 */
     Custom(R.string.preset_custom);

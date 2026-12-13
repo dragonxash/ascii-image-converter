@@ -3,6 +3,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <!-- 文件传递（喷泉二维码）已按需求下线，入口先移除 -->
+    <!-- 图片伪装：默认哭脸，打开面板时换笑脸（图标本身也演示一次伪装） -->
+    <item
+        android:id="@+id/action_disguise"
+        android:icon="@drawable/ic_action_mask_sad"
+        android:title="@string/menu_disguise"
+        app:showAsAction="always" />
+
     <item
         android:id="@+id/action_style"
         android:icon="@drawable/ic_action_style"
