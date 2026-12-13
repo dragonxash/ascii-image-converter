@@ -144,12 +144,49 @@ input[type=range]{width:100%;accent-color:var(--green);cursor:pointer}
 .empty-icon{font-family:var(--mono);font-size:48px;color:var(--green);opacity:.5;margin-bottom:12px}
 .empty-state p{font-size:13px}
 
-/* 文本虚拟滚动 */
+/* 文本预览：原图比例锁定 + 分片异步渲染 + 滚轮缩放 */
 .text-stage{padding:0;display:block;background:#000}
-.virtual-scroll{position:relative;width:100%;height:100%;overflow:auto;font-family:var(--mono)}
-.vs-spacer{width:1px;pointer-events:none}
-.vs-content{position:absolute;top:0;left:0;right:0;will-change:transform;white-space:pre;padding:8px 12px}
-.vs-line{white-space:pre;line-height:1.2;user-select:text;min-height:1em}
+.virtual-scroll{
+  position:relative;width:100%;height:100%;overflow:auto;
+  font-family:var(--mono);
+  /* 缩放内容的手感：平滑但不拖沓 */
+  overscroll-behavior:contain;
+}
+/* sizer 撑开滚动区域，尺寸 = 内容原始尺寸 × 缩放，由 JS 维护 */
+.pt-sizer{position:relative;min-width:100%;min-height:100%}
+.pt-content{
+  position:absolute;top:0;left:0;
+  transform-origin:0 0;will-change:transform;
+  white-space:pre;             /* 强制不换行 */
+  overflow:visible;
+  padding:8px 12px;
+  font-variant-ligatures:none; /* 等宽字体禁止连字，保证列对齐 */
+  font-feature-settings:"liga" 0,"calt" 0;
+  user-select:text;-webkit-user-select:text;
+}
+.pt-line{
+  white-space:pre;             /* 每一行都不换行 */
+  margin:0;padding:0;
+  user-select:text;-webkit-user-select:text;
+}
+.pt-line span{user-select:text;-webkit-user-select:text}
+.pt-progress{color:var(--muted);font-size:12px;font-family:var(--mono)}
+.pt-hud{
+  position:absolute;right:14px;bottom:14px;z-index:5;
+  display:flex;align-items:center;gap:8px;
+  background:rgba(20,26,34,.92);border:1px solid var(--border);
+  border-radius:10px;padding:6px 8px;
+  box-shadow:0 4px 18px rgba(0,0,0,.5);
+}
+.pt-hud-sep{width:1px;height:18px;background:var(--border)}
+.pt-fit{font-size:12px;padding:6px 10px}
+.pt-tip{
+  position:absolute;left:14px;bottom:14px;z-index:5;
+  color:var(--muted);font-size:11px;
+  background:rgba(20,26,34,.85);border-radius:8px;padding:6px 10px;
+  pointer-events:none;
+}
+@media (max-width:700px){.pt-tip{display:none}}
 
 /* 导出栏 */
 .export-bar{

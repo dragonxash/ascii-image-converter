@@ -14,6 +14,7 @@ import { setLang, getLang, t, applyI18n } from './ui/i18n.js';
 import { askNumber, askPresetParams, editPalette } from './ui/dialogs.js';
 import { openDisguiseDialog } from './ui/disguise.js';
 import { openBatchDialog } from './ui/batch.js';
+import { TextPreview } from './ui/textpreview.js';
 
 const MIME = { PNG:'image/png', JPG:'image/jpeg', BMP:'image/bmp', WEBP:'image/webp', GIF:'image/gif' };
 const EXT  = { PNG:'png', JPG:'jpg', BMP:'bmp', WEBP:'webp', GIF:'gif' };
@@ -226,71 +227,58 @@ function setZoom(z){
   applyZoom();
 }
 
-// ---- 文本虚拟滚动预览 ----
-const LINE_H=18; // px
-let vsLines=[];  // [{segments:[{char,color}]}]
+// ---- 文本预览（高性能 DOM 渲染：比例锁定 + 分片异步 + 可选中 + 滚轮缩放）----
+let textPreview=null;
+function initTextPreview(){
+  textPreview=new TextPreview(
+    $('#virtualScroll'), $('#ptSizer'), $('#ptContent'),
+    $('#ptProgress'), $('#ptZoomLabel')
+  );
+}
+
+/**
+ * 构建着色行。用图片网格 grid（aspect=1 的行数）保证 1:1 比例；
+ * 每行内把连续同色字符合并进一个 <span>，显著减少 DOM 节点。
+ */
 function buildTextLines(){
-  if(!S.result){ vsLines=[]; return; }
-  const grid=S.textFormat==='Plain'? null : S.result.textGrid;
-  if(!grid){ vsLines=S.result.text.split('\n').map(line=>[{char:line,color:null}]); return; }
-  // 用 ANSI 编码当前 textGrid，再解码成着色行（与手机端 HTML 一致）
-  const raw=encodeAnsi(grid,S.textFormat);
-  const decoded=decodeAnsi(raw)||[];
-  vsLines=decoded.map(line=>{
+  if(!S.result) return {lines:[], columns:1};
+  // 关键：用 grid 而非 textGrid。grid.rows = columns × (图高/图宽)，
+  // 配合正方形字符格(line-height=字符宽)即可严格 1:1。
+  const grid=S.result.grid;
+  const plain=S.textFormat==='Plain';
+  const bgLight=S.previewBg==='White';
+  const lines=[];
+
+  for(let r=0;r<grid.rows;r++){
     const segs=[];
     let curColor=null, run='';
-    const bgLight = S.previewBg==='White';
-    for(let i=0;i<line.text.length;i++){
-      const c=line.colors?line.colors[i]:null;
-      let eff=c;
-      // 白底时把纯黑色文字换掉避免看不见（近似手机端行为）
-      if(bgLight && eff===0xFF000000) eff=0xFF111111;
-      if(eff!==curColor){
-        if(run){segs.push({char:run,color:curColor});run='';}
-        curColor=eff;
+    for(let c=0;c<grid.columns;c++){
+      const ch=grid.charAt(c,r);
+      let css=null;
+      if(!plain){
+        const color=grid.colorAt(c,r); // ARGB(含 alpha)
+        let eff=color;
+        // 白底时纯黑文字换深色墨，避免看不见（与手机端一致）
+        if(bgLight && (eff&0xFFFFFF)===0x000000) eff=(eff&0xFF000000)|0x111111;
+        css=`rgb(${(eff>>16)&255},${(eff>>8)&255},${eff&255})`;
       }
-      run+=line.text[i];
-    }
-    if(run)segs.push({char:run,color:curColor});
-    return segs;
-  });
-  if(!vsLines.length) vsLines=[[]];
-}
-function refreshTextPreview(){
-  buildTextLines();
-  const sp=$('#vsSpacer');
-  sp.style.height=`${vsLines.length*LINE_H}px`;
-  renderVisibleLines();
-}
-function renderVisibleLines(){
-  const sc=$('#virtualScroll');
-  const content=$('#vsContent');
-  const top=sc.scrollTop, h=sc.clientHeight;
-  const start=Math.max(0,Math.floor(top/LINE_H)-3);
-  const end=Math.min(vsLines.length,Math.ceil((top+h)/LINE_H)+3);
-  const frag=document.createDocumentFragment();
-  for(let i=start;i<end;i++){
-    const row=document.createElement('div');
-    row.className='vs-line';
-    row.style.cssText=`height:${LINE_H}px;line-height:${LINE_H}px;white-space:pre;position:absolute;top:${i*LINE_H}px;left:0;font-family:monospace;font-size:13px`;
-    const fg = S.previewBg==='White' ? '#111' : '#D0D0D0';
-    row.style.color=fg;
-    for(const seg of vsLines[i]){
-      const span=document.createElement('span');
-      span.textContent=seg.char;
-      if(seg.color && seg.color!==0xFF000000){
-        const c=seg.color;
-        span.style.color=`rgb(${(c>>16)&255},${(c>>8)&255},${c&255})`;
+      if(css!==curColor){
+        if(run){ segs.push({text:run,color:curColor}); run=''; }
+        curColor=css;
       }
-      row.appendChild(span);
+      run+=ch;
     }
-    frag.appendChild(row);
+    if(run) segs.push({text:run,color:curColor});
+    lines.push(segs);
   }
-  content.innerHTML='';
-  content.appendChild(frag);
-  content.style.position='absolute';
-  content.style.top='0'; content.style.left='0';
-  content.style.width='max-content';
+  return {lines:lines.length?lines:[[]], columns:grid.columns};
+}
+
+function refreshTextPreview(){
+  if(!textPreview) return;
+  const {lines,columns}=buildTextLines();
+  const fg=S.previewBg==='White'?'#111111':'#D0D0D0';
+  textPreview.render(lines,{columns,fgCss:fg});
 }
 
 function currentText(){
@@ -460,11 +448,14 @@ function bindEvents(){
 
   // 预览标签
   $$('#previewTabs .seg-btn').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
-  // 缩放
+  // 主工具栏缩放（图片预览）
   $('#zoomIn').onclick=()=>setZoom(S.zoom*1.25);
   $('#zoomOut').onclick=()=>setZoom(S.zoom/1.25);
   $('#zoomReset').onclick=()=>setZoom(1);
-  $('#virtualScroll').onscroll=renderVisibleLines;
+  // 文本预览 HUD 缩放 + 适应窗口
+  $('#ptZoomIn').onclick=()=>textPreview&&textPreview.setZoom(textPreview.getZoom()*1.25,true);
+  $('#ptZoomOut').onclick=()=>textPreview&&textPreview.setZoom(textPreview.getZoom()/1.25,true);
+  $('#ptZoomFit').onclick=()=>textPreview&&textPreview.fit();
 
   // 导出
   $('#btnExportImage').onclick=exportImage;
@@ -475,14 +466,16 @@ function bindEvents(){
   const stage=$('#imageStage');
   stage.ondragover=e=>e.preventDefault();
   stage.ondrop=e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f&&f.type.startsWith('image/'))openImageFile(f); };
-  window.addEventListener('resize',()=>{ if(S.activeTab==='text')renderVisibleLines(); });
+  // 文本预览为纯 DOM 自动布局，无需在 resize 时重绘
 }
 
 function syncI18nDynamic(){
   $('#charWidthVal').textContent=`${S.options.charLineWidth} ${t('columns')}`;
+  if(textPreview){ textPreview.strings.rendering=t('ptRendering'); textPreview.strings.loaded=t('ptLoaded'); }
 }
 function init(){
   applyI18n();
+  initTextPreview();
   buildChips();
   bindEvents();
   applyPresetByName('Terminal');
