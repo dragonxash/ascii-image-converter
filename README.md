@@ -1,30 +1,41 @@
 # ASCII 图片转换器
 
 > 一个把照片变成字符画（ASCII Art）的工具，**双向可用**：图片能转成字符画，字符画也能转回图片。
-> **同时提供安卓 App 与 Windows 桌面版**，两端共用一套核心算法（纯 Kotlin），转换全程本地跑。
+> **安卓 App + Windows 桌面版 + 网页版**三端齐全，共用一套核心算法，转换全程本地跑。
 > 从 [tAsciiArtPlayer](https://github.com/Tans5/tAsciiArtPlayer) 的图片转换模块抽出来独立成型，
 > 去掉视频播放与文件传输整套依赖，安卓安装包压到 **1.6 MB**。
 
-`Converts photos to ASCII art and back — Android app + Windows desktop app, fully local.`
+`Converts photos to ASCII art and back — Android, Windows and Web, fully local.`
 
 [![Release](https://img.shields.io/badge/release-v1.6.9-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
-[![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows-purple)]()
+[![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows%20%7C%20Web-purple)]()
 
-| 项 | 安卓版 | Windows 桌面版 |
-| --- | --- | --- |
-| 工程目录 | `AsciiConverterApp/` | `AsciiConverterDesktop/` |
-| 版本 | **1.6.9**（versionCode 26） | 1.0.0（对齐安卓 1.6.9 功能） |
-| 系统要求 | Android 8.0（API 26）及以上 | Windows 10 / 11 x64（免安装，自带 JRE） |
-| 界面语言 | 简体中文 / English / 日本語 / 跟随系统 | 简体中文 / English / 日本語 |
-| 体积 | release 包约 1.66 MB | app-image 约 220 MB（含 runtime） |
-| 联网 | **转换全程本地跑**；仅「检测更新」开关打开时才联网（可在菜单关闭） | **完全离线**，无任何联网逻辑 |
-| 权限 | 1 条 `INTERNET` + 2 条 `maxSdkVersion=28` 存储权限；Android 10+ 上等于只有 INTERNET | 无特殊权限 |
+**🌐 网页版在线使用（免安装，手机/电脑浏览器打开即用）：<https://dragonxash.github.io/ascii-image-converter/>**
+
+| 项 | 安卓版 | Windows 桌面版 | 网页版 |
+| --- | --- | --- | --- |
+| 工程目录 | `AsciiConverterApp/` | `AsciiConverterDesktop/` | `AsciiConverterWeb/` |
+| 版本 | **1.6.9**（versionCode 26） | 1.0.0 | 1.0.0（对齐 1.6.9 功能） |
+| 系统要求 | Android 8.0（API 26）+ | Windows 10 / 11 x64 | 任意现代浏览器（Chrome / Edge / Safari） |
+| 界面语言 | 简中 / EN / 日本語 / 跟随系统 | 简中 / EN / 日本語 | 简中 / EN / 日本語 |
+| 体积 | release 约 1.66 MB | 约 220 MB（含 runtime） | 纯静态，无安装包 |
+| 联网 | 转换本地跑；检测更新可关 | **完全离线** | **完全离线**（页面加载后不上传任何数据） |
+| 权限 | 1 条 `INTERNET` + 存储权限 | 无特殊权限 | 无（图片只在本地浏览器处理） |
 
 ---
 
 ## 一、快速开始
+
+### 直接用网页版
+
+打开 <https://dragonxash.github.io/ascii-image-converter/> 即可，**无需安装**，iOS / 安卓 / Windows / macOS 的浏览器都能用，
+转换全程在浏览器本地完成、图片不上传。功能与桌面端基本一致（7 预设、伪装图片、批量、文本导入识别、TXT/ASP/图片导出等）。
+
+> 想离线用，也可以把 `AsciiConverterWeb/` 整个目录下载下来，用任意静态服务器打开
+> （ES module 需要 http 协议，直接双击 `file://` 打开会被浏览器拦截）。目录里的 `selftest.html`
+> 是内置自测页，可验证各算法在浏览器里是否正常。
 
 ### 装到手机
 

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASCII 图片转换器 · 网页版</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <!-- 顶部栏 -->
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">&gt;_</span> ASCII 图片转换器 <span class="tag">网页版</span></div>
+    <div class="top-actions">
+      <button id="btnOpenImage" class="btn btn-primary">打开图片</button>
+      <button id="btnImportText" class="btn">导入文字</button>
+      <button id="btnDisguise" class="btn">🎭 伪装图片</button>
+      <button id="btnBatch" class="btn">批量转换</button>
+      <select id="langSelect" class="lang-select" title="界面语言">
+        <option value="zh">中文</option>
+        <option value="en">EN</option>
+        <option value="ja">日本語</option>
+      </select>
+    </div>
+    <input type="file" id="fileImage" accept="image/*" hidden>
+    <input type="file" id="fileText" accept=".txt,.asp,text/plain" hidden>
+    <input type="file" id="fileBatch" accept="image/*" multiple hidden>
+  </header>
+
+  <div class="workspace">
+    <!-- 左侧：样式设置 -->
+    <aside class="settings" id="settingsPanel">
+      <h1 class="section-title-main" data-i18n="styleSettings">样式设置</h1>
+
+      <!-- 预设风格 -->
+      <section class="block">
+        <h2 class="section-title" data-i18n="presetStyle">预设风格 <small data-i18n="presetHint">（点选，长按改参数）</small></h2>
+        <div class="chip-row" id="presetRow"></div>
+      </section>
+
+      <!-- 常用宽度 -->
+      <section class="block">
+        <h2 class="section-title" data-i18n="commonWidth">常用宽度 <small data-i18n="widthHint">（长按改预设值）</small></h2>
+        <div class="pill-row" id="widthRow">
+          <button class="pill" data-slot="0" data-i18n="originalSize">原始大小</button>
+          <button class="pill" data-slot="1">自定义1 <span class="pill-val" id="w1val">320</span></button>
+          <button class="pill" data-slot="2">自定义2 <span class="pill-val" id="w2val">120</span></button>
+        </div>
+      </section>
+
+      <!-- 字符宽度 -->
+      <section class="block">
+        <div class="slider-head">
+          <span data-i18n="charWidth">字符宽度</span>
+          <span class="accent-value" id="charWidthVal">320 列</span>
+        </div>
+        <input type="range" id="charWidth" min="16" max="3000" step="1" value="320">
+      </section>
+
+      <!-- 彩色填充 -->
+      <section class="block">
+        <div class="slider-head">
+          <span data-i18n="colorFill">原图彩色填充</span>
+          <span class="accent-value clickable" id="colorFillVal" title="点击可直接输入">100%</span>
+        </div>
+        <input type="range" id="colorFill" min="0" max="100" step="1" value="100">
+        <p class="hint" data-i18n="clickHint">点数字可以直接输入</p>
+      </section>
+
+      <!-- 行高比例 -->
+      <section class="block">
+        <div class="slider-head">
+          <span data-i18n="aspect">文本行高比例</span>
+          <span class="accent-value" id="aspectVal">50%</span>
+        </div>
+        <input type="range" id="aspect" min="20" max="100" step="1" value="50">
+      </section>
+
+      <!-- 开关组 -->
+      <section class="block switches">
+        <label class="switch-row">
+          <div class="switch-text"><span data-i18n="blocksOnly">只保留色块</span><small data-i18n="blocksOnlyHint">整格填原图颜色，不画字符。块大小用「字符宽度」调</small></div>
+          <input type="checkbox" id="blocksOnly">
+        </label>
+        <label class="switch-row">
+          <div class="switch-text"><span data-i18n="pc98">PC-98 画风</span><small data-i18n="pc98Hint">压到 16 色（4096 色板，每通道 4 bit）</small></div>
+          <input type="checkbox" id="pc98">
+        </label>
+
+        <!-- PC-98 条件区 -->
+        <div class="conditional" id="pc98Panel">
+          <div class="cond-label" data-i18n="ditherMethod">中间色处理</div>
+          <p class="hint" data-i18n="ditherHint">16 色画不出的颜色，用点阵组合糊出来。长按芯片可换算法</p>
+          <div class="chip-row" id="ditherRow"></div>
+          <div class="palette-row">
+            <span class="auto-link" id="autoPalette" data-i18n="auto">自动</span>
+            <button class="text-link" id="btnPalette" data-i18n="palette">调色板 →</button>
+          </div>
+        </div>
+
+        <div class="switch-row disabled-zone" id="disabledZone">
+          <div class="switch-text"><span data-i18n="reverseChar">字符反转</span><small data-i18n="reverseCharHint">亮暗对调，适合浅色底</small></div>
+          <input type="checkbox" id="reverseChar" disabled>
+        </div>
+        <div class="switch-row disabled-zone" id="disabledZone2">
+          <div class="switch-text"><span data-i18n="reverseColor">颜色反转</span><small data-i18n="reverseColorHint">把字符形状从色块里抠出来</small></div>
+          <input type="checkbox" id="reverseColor" disabled>
+        </div>
+        <label class="switch-row">
+          <div class="switch-text"><span data-i18n="keepColor">保留原图颜色</span><small data-i18n="keepColorHint">关闭即强制单色</small></div>
+          <input type="checkbox" id="keepColor" checked>
+        </label>
+        <label class="switch-row">
+          <div class="switch-text"><span data-i18n="monospace">等宽字体</span><small data-i18n="monospaceHint">更像终端</small></div>
+          <input type="checkbox" id="monospace" checked>
+        </label>
+      </section>
+
+      <!-- 文本颜色模式 -->
+      <section class="block">
+        <h2 class="section-title" data-i18n="textFormat">文本着色</h2>
+        <div class="chip-row" id="textFormatRow"></div>
+      </section>
+
+      <!-- 输出与背景 -->
+      <section class="block">
+        <h2 class="section-title" data-i18n="outputFormat">图片输出格式</h2>
+        <div class="chip-row" id="formatRow"></div>
+      </section>
+      <section class="block">
+        <h2 class="section-title" data-i18n="previewBg">预览背景</h2>
+        <div class="chip-row" id="bgRow"></div>
+      </section>
+    </aside>
+
+    <!-- 右侧：预览 -->
+    <main class="preview-area">
+      <div class="preview-toolbar">
+        <div class="seg" id="previewTabs">
+          <button class="seg-btn active" data-tab="image" data-i18n="imagePreview">图片预览</button>
+          <button class="seg-btn" data-tab="text" data-i18n="textPreview">文本预览</button>
+        </div>
+        <div class="toolbar-right">
+          <span class="status" id="statusText" data-i18n="noImage">还没有图片</span>
+          <button class="icon-btn" id="zoomOut" title="缩小">−</button>
+          <span class="zoom-label" id="zoomLabel">100%</span>
+          <button class="icon-btn" id="zoomIn" title="放大">+</button>
+          <button class="icon-btn" id="zoomReset" title="重置">⟲</button>
+        </div>
+      </div>
+
+      <div class="preview-stage" id="imageStage">
+        <canvas id="imageCanvas" style="display:none"></canvas>
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">&gt;_</div>
+          <p data-i18n="dropHint">拖入图片，或点「打开图片」开始</p>
+        </div>
+      </div>
+
+      <div class="preview-stage text-stage" id="textStage" style="display:none">
+        <div class="virtual-scroll" id="virtualScroll">
+          <div class="vs-spacer" id="vsSpacer"></div>
+          <div class="vs-content" id="vsContent"></div>
+        </div>
+      </div>
+
+      <div class="export-bar">
+        <button class="btn btn-primary" id="btnExportImage" data-i18n="exportImage">导出图片</button>
+        <button class="btn" id="btnExportTxt">导出 TXT</button>
+        <button class="btn" id="btnExportAsp">导出 ASP</button>
+        <span class="spacer"></span>
+        <span class="info" id="infoText"></span>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 通用弹窗容器 -->
+<div id="modalRoot"></div>
+<div id="toast" class="toast"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
