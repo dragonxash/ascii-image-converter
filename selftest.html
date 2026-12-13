@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>SelfTest</title></head>
+<body><pre id="out">RUNNING</pre>
+<script type="module">
+const log=[];
+function ok(name, cond, extra=''){ log.push(`${cond?'PASS':'FAIL'} ${name} ${extra}`); }
+try {
+  const C=await import('./js/core/constants.js');
+  const Q=await import('./js/core/quantizer.js');
+  const P=await import('./js/core/presets.js');
+  const A=await import('./js/core/ansitext.js');
+  const CV=await import('./js/core/converter.js');
+  const ASP=await import('./js/core/asp.js');
+  const MIR=await import('./js/core/mirage.js');
+  const Gif=await import('./js/core/gifencoder.js');
+  const Webp=await import('./js/core/webp.js');
+
+  ok('chars/levels length', C.ASCII_CHARS.length===92 && C.ASCII_LEVELS.length===92);
+  ok('snapChannel', Q.snapChannel(127)===119 && Q.snapChannel(255)===255, `${Q.snapChannel(127)}`);
+  const cols=[]; for(let i=0;i<800;i++)cols.push(C.rgb(i%256,(i*7)%256,(i*13)%256));
+  const pal=Q.quantize(cols,16);
+  ok('quantize 16 snapped', pal.length===16 && pal.every(c=>C.red(c)%17===0&&C.green(c)%17===0&&C.blue(c)%17===0));
+  ok('preset terminal', P.PRESETS.Terminal.charLineWidth===120 && P.applyPreset(P.defaultOptions(),'Pc98').pc98Palette===true);
+
+  // 构造测试图 canvas
+  const cv=document.createElement('canvas'); cv.width=80; cv.height=60;
+  const ctx=cv.getContext('2d');
+  const g=ctx.createLinearGradient(0,0,80,60); g.addColorStop(0,'#000');g.addColorStop(1,'#fff');
+  ctx.fillStyle=g;ctx.fillRect(0,0,80,60);
+  ctx.fillStyle='#f00';ctx.fillRect(10,10,20,20);
+  const r=CV.convert(cv,P.applyPreset(P.defaultOptions(),'Terminal'));
+  ok('convert result', r.canvas.width>0 && r.canvas.height>0 && r.text.length>0, `${r.columns}x${r.rows}`);
+
+  // 各格式导出
+  const png=await (await import('./js/utils.js')).canvasToBytes(r.canvas,'image/png');
+  ok('png encode', png.length>100 && png[0]===0x89, `${png.length}B`);
+  const webp=await Webp.encodeStaticWebp(r.canvas,90);
+  ok('webp encode', String.fromCharCode(...webp.slice(0,4))==='RIFF', `${webp.length}B`);
+
+  // ANSI 编码/检测
+  const enc=A.encodeAnsi(r.grid,'TrueColor');
+  ok('ansi has ESC', enc.includes(String.fromCharCode(27)));
+  const dec=A.decodeAnsi(enc);
+  ok('ansi decode lines', dec && dec.length===r.grid.rows, `${dec?dec.length:0}/${r.grid.rows}`);
+
+  // ASP gzip 往返
+  const asp=await ASP.encodeAsp('hello\nworld',120);
+  const aspd=await ASP.decodeAsp(asp);
+  ok('asp roundtrip', aspd && aspd.text==='hello\nworld' && aspd.columns===120, aspd?aspd.text:'null');
+
+  // 幻影坦克
+  const inner=ctx.getImageData(0,0,80,60).data;
+  const cover=new Uint8ClampedArray(inner.length);
+  for(let i=0;i<cover.length;i+=4){cover[i]=255-cover[i];cover[i+1]=inner[i+1];cover[i+2]=inner[i+2];cover[i+3]=255;}
+  const tank=MIR.generateTank(inner,cover,80,60,MIR.DEFAULT_PARAMS);
+  ok('mirage output', tank.length===80*60*4 && tank.some(v=>v>0));
+
+  // GIF 编码
+  const frame={data:r.canvas.getContext('2d').getImageData(0,0,r.canvas.width,r.canvas.height).data,delayCs:10};
+  const gif=Gif.encodeGif(r.canvas.width,r.canvas.height,[frame],1);
+  ok('gif encode', String.fromCharCode(...gif.slice(0,6))==='GIF89a', `${gif.length}B`);
+
+  // 动画 WebP
+  const anim=await Webp.encodeDisguiseWebp(cv,cv,2000,2000,90);
+  ok('animated webp', Webp.countFrames(anim)===2, `frames=${Webp.countFrames(anim)}`);
+
+  log.push('DONE');
+}catch(e){ log.push('ERROR '+e.message+'\n'+e.stack); }
+document.getElementById('out').textContent=log.join('\n');
+</script>
+</body></html>
