@@ -1,24 +1,26 @@
 # ASCII 图片转换器
 
-> 一个把照片变成字符画（ASCII Art）的安卓 App，**双向可用**：图片能转成字符画，字符画也能转回图片。
+> 一个把照片变成字符画（ASCII Art）的工具，**双向可用**：图片能转成字符画，字符画也能转回图片。
+> **同时提供安卓 App 与 Windows 桌面版**，两端共用一套核心算法（纯 Kotlin），转换全程本地跑。
 > 从 [tAsciiArtPlayer](https://github.com/Tans5/tAsciiArtPlayer) 的图片转换模块抽出来独立成型，
-> 去掉视频播放与文件传输整套依赖，安装包从 43 MB 压到 **1.6 MB**。
+> 去掉视频播放与文件传输整套依赖，安卓安装包压到 **1.6 MB**。
 
-`An Android app that converts photos to ASCII art and back. Local processing, 1.6 MB.`
+`Converts photos to ASCII art and back — Android app + Windows desktop app, fully local.`
 
-[![Release](https://img.shields.io/badge/release-v1.6.4-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.9-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
+[![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows-purple)]()
 
-| 项 | 值 |
-| --- | --- |
-| 包名 | `com.dragonxash.asciiconverter` |
-| 版本 | **1.6.4**（versionCode 18） |
-| 系统要求 | Android 8.0（API 26）及以上 |
-| 联网 | **转换全程本地跑**；仅「检测更新」开关打开时才联网（默认开启，可在菜单关闭） |
-| 权限 | 1 条 `INTERNET`（供检测更新用）+ 2 条 `maxSdkVersion=28` 存储权限；Android 10+ 上等于只有 INTERNET |
-| 界面语言 | 简体中文 / English / **日本語** / 跟随系统 |
-| 体积 | release 包 1.62 MB |
+| 项 | 安卓版 | Windows 桌面版 |
+| --- | --- | --- |
+| 工程目录 | `AsciiConverterApp/` | `AsciiConverterDesktop/` |
+| 版本 | **1.6.9**（versionCode 26） | 1.0.0（对齐安卓 1.6.9 功能） |
+| 系统要求 | Android 8.0（API 26）及以上 | Windows 10 / 11 x64（免安装，自带 JRE） |
+| 界面语言 | 简体中文 / English / 日本語 / 跟随系统 | 简体中文 / English / 日本語 |
+| 体积 | release 包约 1.66 MB | app-image 约 220 MB（含 runtime） |
+| 联网 | **转换全程本地跑**；仅「检测更新」开关打开时才联网（可在菜单关闭） | **完全离线**，无任何联网逻辑 |
+| 权限 | 1 条 `INTERNET` + 2 条 `maxSdkVersion=28` 存储权限；Android 10+ 上等于只有 INTERNET | 无特殊权限 |
 
 ---
 
@@ -26,21 +28,25 @@
 
 ### 装到手机
 
-到 [Releases](../../releases/latest) 下载 **`ascii-image-converter-1.6.3.apk`**（1,698,904 字节）直接装。
-
-```
-sha256  6c2ef5e22f7740ae086002262927f879b54d931731a2360d6e8509d5d9ad6f7a
-```
-
-仓库 `AsciiConverterApp/deliver/` 下也有一份同哈希的副本（文件名是中文的 `ASCII图片转换器-1.6.3.apk`，
-与 Release 附件是同一个文件；Release 附件用 ASCII 文件名只是为了下载链接稳定）。
+到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.9.apk`**）直接装。
+Release 附件用 ASCII 文件名只是为了下载链接稳定。
 
 > 提示「未知来源应用被禁止」时，去系统设置给对应的文件管理器/浏览器开一下
-> 「允许安装未知应用」。从 1.0.0 到 1.6.3 包名与签名密钥从未变过，**任何历史版本都能直接覆盖安装**。
+> 「允许安装未知应用」。从 1.0.0 起包名与签名密钥从未变过，**任何历史版本都能直接覆盖安装**。
+
+### 装到 Windows 电脑
+
+到 [Releases](../../releases/latest) 下载 **`ascii-converter-PC-Windows-x64.zip`**，解压后双击
+`ASCII图像转换器.exe` 即可，**免安装、自带 JRE、完全离线**。
+
+> 注意 zip 要**整个解压**再用：exe 依赖同目录的 `app/` 与 `runtime/`，不能把 exe 单独拎出来运行；
+> 解压后的文件夹可以整体搬移到任意位置。
 
 ### 自己编译
 
-工程在 `AsciiConverterApp/`，带 Gradle wrapper（Gradle 8.14.3）：
+两端各自独立构建，都带 Gradle wrapper。
+
+**安卓版**（`AsciiConverterApp/`，Gradle 8.14.3）：
 
 ```bash
 cd AsciiConverterApp
@@ -55,6 +61,21 @@ cd AsciiConverterApp
 需要本机有 **JDK 21** 与 **Android SDK（platform 36 + build-tools 36.0.0）**。
 仓库根目录的 `build-app.sh` 是原始项目用的一键脚本，它假设工作区里存在 `.build-env/`
 （便携 JDK/SDK/Gradle，**不在本仓库内**），克隆下来直接用 `./gradlew` 即可。
+
+**Windows 桌面版**（`AsciiConverterDesktop/`，Compose Multiplatform 1.8.2）：
+
+```bash
+cd AsciiConverterDesktop
+
+# 自测（三预设转换 + 各格式导出 + 静态/动画 WebP）
+./gradlew selftest
+
+# 生成 uber jar，产物在 build/compose/jars/
+./gradlew packageUberJarForCurrentOS
+```
+
+需要 **JDK 21**。要打成免安装 exe 可用 `jpackage --type app-image`（见工程内说明）。
+桌面端把安卓 `android.graphics.*` 等 API 用薄 shim 顶掉，**核心算法源码直接复用**、无需改写。
 
 ### 跑校验脚本
 
@@ -342,25 +363,24 @@ bash tools/verify-mirage/run_verify.sh
 
 ```
 .
-├── AsciiConverterApp/            ← App 工程主体
+├── AsciiConverterApp/            ← 安卓 App 工程
 │   ├── app/
 │   │   ├── build.gradle.kts      ← 签名配置从 keystore.properties 读取（见「签名」）
 │   │   ├── proguard-rules.pro
-│   │   └── src/main/             ← 20 个 Kotlin + 33 个布局/资源
+│   │   └── src/main/             ← Kotlin 源码 + 布局/资源
 │   ├── gradlew / gradle/wrapper/ ← Gradle 8.14.3 wrapper
-│   └── deliver/                  ← 交付目录
-│       ├── ASCII图片转换器-1.6.3.apk
-│       ├── ascii-image-converter-1.6.3.apk  ← 与 Release 附件同哈希
-│       ├── app-debug.apk
-│       ├── README-ASCII图片转换器.md   ← 完整说明（功能/算法/FAQ）
-│       ├── 更新说明-1.0.2 ~ 1.6.3.md   ← 每版的根因 / 改法 / 验证
-│       ├── 排错说明-如何取错误详情.md
-│       ├── pc98画风教程/               ← 4 组对比图 + 可运行 Python demo
-│       ├── verify_*.py                ← 12 个校验脚本
-│       └── old/                       ← 历史版本 APK 归档
+│   └── deliver/                  ← 交付目录（APK / 完整说明 / 每版更新说明 / 校验脚本 / pc98 教程）
+├── AsciiConverterDesktop/        ← Windows 桌面版工程（Compose Desktop）
+│   ├── build.gradle.kts          ← Compose 1.8.2 / Kotlin JVM 21 / webp-imageio / selftest 任务
+│   ├── gradlew / gradle/wrapper/
+│   └── src/main/kotlin/
+│       ├── com/dragonxash/asciiconverter/
+│       │   ├── core/             ← 从安卓版零改动复用的核心算法
+│       │   └── desktop/          ← 桌面 UI（AppScreen / StyleSettings / 各对话框 / 预览）
+│       └── android/ + androidx/  ← API shim（仅为复用核心算法，不参与 UI）
 ├── tools/verify-mirage/              ← 幻影坦克算法的桌面验证（Python 参考实现 + Kotlin 对拍）
 ├── mods/                             ← 2 个示例 mod .json（彩虹中文 / 日文假名，可直接导入）
-├── verify_*.py                       ← 13 个校验脚本（含需 repo/ 与 lib-ref/ 的 verify_consts.py）
+├── verify_*.py                       ← 校验脚本（含需 repo/ 与 lib-ref/ 的 verify_consts.py）
 ├── build-app.sh / build.sh       ← 原始一键构建脚本（依赖工作区里的 .build-env，不在仓库内）
 ├── gen_*.py / extract_table.py   ← 图标与常量生成脚本
 ├── repo/                         ← 参考实现 tAsciiArtPlayer 源码快照（Apache-2.0，见 NOTICE）
@@ -419,6 +439,8 @@ apksigner verify --print-certs 你的.apk
 
 ### 技术栈
 
+**安卓版**
+
 | 项 | 版本 |
 | --- | --- |
 | AGP | 8.11.1 |
@@ -427,7 +449,18 @@ apksigner verify --print-certs 你的.apk
 | compileSdk / targetSdk | 36 |
 | minSdk | 26 |
 | Java 目标 | 17（用 JDK 21 编即可） |
-| UI | 传统 View + ViewBinding（`ZoomPaneLayout` 为自写缩放容器） |
+| UI | 传统 View + ViewBinding（`ZoomPaneLayout` 为自写缩放容器）；文本预览用 WebView + HTML 虚拟滚动 |
+
+**Windows 桌面版**
+
+| 项 | 版本 |
+| --- | --- |
+| Kotlin/JVM | 21 |
+| Compose Multiplatform | 1.8.2 |
+| UI | Jetpack Compose + Material 3 深色主题（终端绿配色，对齐手机端样式） |
+| WebP 编码 | `org.sejda.imageio:webp-imageio`（内含 native libwebp，静态/动画 WebP 均可用） |
+| 打包 | `packageUberJarForCurrentOS` + `jpackage --type app-image`（免安装，自带 runtime） |
+| 核心算法 | `core/` 下源码从安卓版零改动复用，仅用薄 shim 顶替 Android API |
 
 ---
 
@@ -435,6 +468,7 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.9**（含 PC 版） | **文本导入自动识别风格**（TXT/ASP 埋风格标记，导入自动切纯字符/16色/真彩）；**文本预览改 HTML 虚拟滚动**（可选中复制、10 万字符流畅、字号自适应看全图）；**全局预览背景四选一**（报纸白底其余黑底）；**最大缩放 16×**。同期新增 **Windows 桌面版**（Compose Desktop，功能对齐 + 手机端同款深色 UI） |
 | **1.6.7** | **修「字符宽度拉大就变扁 / 拉太高直接崩」**：超预算时列与行**等比缩小**（原来只砍行数，纵向比例塌掉 76%）；`coerceIn` 空区间崩溃修掉；「原始大小」按钮改为自动取**最大可用列数** |
 | **1.6.6** | **输出格式加 GIF**（手写 GIF89a 编码器）；**伪装面板新增「幻影坦克」**（一张静态 PNG 藏两图，QQ 不转码），原来的双帧动画 WebP 保留可切换 |
 | **1.6.5** | **新增「伪装图片」功能**（面具按钮）：选两张图生成两帧动画 WebP，预览一张、点开另一张；预设风格里「彩色」与「全彩色块」换位 |
@@ -483,7 +517,26 @@ App 的图片处理全程本地完成、不上传任何图片；「检测更新�
 
 ---
 
-## 六、更新日志
+## 九、更新日志
+
+### 桌面版 1.0.0（对齐安卓 1.6.9）
+
+- 新增 **Windows 桌面版**（`AsciiConverterDesktop/`，Compose Desktop + Material 3），双击 exe 免安装运行、自带 JRE、完全离线
+- 功能对齐手机端：7 预设 + 全套参数、伪装修复（动画 WebP + 幻影坦克）、批量转换、文本导入自动识别、ASP 导出、WebP 输出、预览背景四选一、图片 16× 缩放、可选中复制的虚拟滚动文本预览
+- UI 按手机端同款深色样式重做：背景 #141A22 / 终端绿 #22C55E / 选中芯片暗绿底浅绿字 / 未选中紫灰底 #4A4458
+- WebP 编码用 `webp-imageio`（native libwebp），自测验证静态 + 动画 WebP 均可正常编码
+
+### 1.6.9
+
+- **文本导入自动识别风格**：导出 TXT/ASP 时埋入风格标记，重新导入自动识别纯字符 / 16 色 / 真彩并切换对应视觉预设；标记缺失时按内容推断兜底
+- **文本预览改 HTML 虚拟滚动**：从压缩的 TextView 改为可选中复制的 DOM 文本渲染，支持 10 万字符流畅滚动、字号自适应默认看全图
+- **全局预览背景四选一**（纯黑 / 深黑 / 白 / 透明棋盘格）：报纸预设默认白底，其余默认纯黑；图片与文本预览共用
+- **最大缩放倍数 16×**
+
+### 1.6.8
+
+- 新增 **ASP 格式导出**（`.asp`），正文继承风格标记
+- 文本预览背景切换、字号适配等 HTML 预览首版改造
 
 ### 1.6.7
 - **修「字符宽度拉大 → 画面变扁」**：格子总数超内存预算时，原来只砍行数（列数 2160 的竖图行数被砍到 694，纵向比例偏差 **76%**）；改成**列与行一起等比缩小**，长宽比始终与原图一致
