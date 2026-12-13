@@ -94,6 +94,18 @@ object HtmlPreview {
             }
         }
 
+        // 全角字符表（如内置中文 mod）：汉字是全角(≈1em)，而留白位用的是半角空格(≈0.6em)。
+        // 两者混排时每行宽度随汉字数量浮动，网格会错位。统一把行内空格换成全角空格，
+        // 让所有字符等宽；探针也用真实全角字符测宽，保证 cellW 与整图比例正确。
+        // 纯 ASCII 字符表不含 > 0x7F 的字符，保持原样，行为不变。
+        var fullWidth = false
+        outer@ for (line in lines) {
+            for (ch in line) if (ch.code > 0x7F) { fullWidth = true; break@outer }
+        }
+        if (fullWidth) {
+            for (i in lines.indices) lines[i] = lines[i].replace(' ', '\u3000')
+        }
+
         // 字号策略：DOM 里用安全字号渲染，理想字号小于安全值时用 scale 压缩。
         // scale < 1 → 看全图；scale > 1（用户放大）→ 看细节。文本仍是 DOM，可选中。
         val domFont = idealFont.coerceAtLeast(SAFE_FONT_PX)
@@ -116,8 +128,8 @@ object HtmlPreview {
         builder.append("#content{position:absolute;top:0;left:0;transform-origin:0 0;")
         builder.append("font-family:monospace,'Courier New',Consolas;color:").append(fg).append(";}")
         builder.append(".row{position:absolute;left:0;white-space:pre;word-break:normal;")
-        builder.append("overflow-wrap:normal;font-size:").append(domFont).append("px;")
-        builder.append("line-height:1;height:").append(lineHeightPx(domFont, safeAspect)).append("px;}")
+        builder.append("overflow-wrap:normal;font-size:").append(domFont).append("px;}")
+        // 行高由 JS 按实测 cellW/aspect 逐行设置（见 makeRow），全角字符表也能对齐。
         // HUD：缩放按钮 + 实时字号/节点数，半透明不挡画面。
         builder.append("#hud{position:fixed;right:10px;top:10px;z-index:9;display:flex;")
         builder.append("align-items:center;gap:8px;background:rgba(0,0,0,.62);color:#fff;")
@@ -134,6 +146,9 @@ object HtmlPreview {
         builder.append(",ASPECT=").append(safeAspect)
         builder.append(",DOMFONT=").append(domFont)
         builder.append(",S0=").append(formatFloat(initialScale)).append(";")
+        // 测宽样本：全角字符表用全角空格+常见字，纯 ASCII 用 '0'。必须与网格里真实字符同宽。
+        val sample = if (fullWidth) "\u3000\u4E2D\u56FD\u6587\u5B57\u96F7\u7535" else "0000000000"
+        builder.append("var SAMPLE='").append(sample).append("';")
         builder.append("var OVER=").append(OVERSCAN_ROWS).append(";")
         builder.append("var LINES=")
         appendJsStringArray(builder, lines)
@@ -162,9 +177,9 @@ var io=null;
 function measure(){
   var probe=document.createElement('span');
   probe.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-family:monospace,"Courier New",Consolas;font-size:'+DOMFONT+'px';
-  probe.textContent='0000000000';
+  probe.textContent=SAMPLE;
   document.body.appendChild(probe);
-  cellW=probe.getBoundingClientRect().width/10||DOMFONT*0.6;
+  cellW=probe.getBoundingClientRect().width/SAMPLE.length||DOMFONT*0.6;
   document.body.removeChild(probe);
   rowH=cellW/ASPECT;
 }
@@ -180,6 +195,8 @@ function makeRow(r){
   var el=document.createElement('div');
   el.className='row';
   el.style.top=(r*rowH)+'px';
+  el.style.height=rowH+'px';
+  el.style.lineHeight=rowH+'px';
   var line=LINES[r]||'',tint=COLORS&&COLORS[r];
   if(!tint){el.textContent=line;return el;}
   var i=0,n=line.length;
@@ -242,7 +259,14 @@ document.getElementById('zout').addEventListener('click',function(){zoomBy(1/1.5
 window.releasePreviewData=function(){
   dropAll();LINES=null;COLORS=null;
 };
-measure();layout();syncWindow();
+measure();
+// 首屏自适应：字号是按 0.6em 估的，全角字符表实际约 1em，内容会超出视口。
+// 按实测 cellW/rowH 把初始 scale 压到能看全图（只压不放大，ASCII 时 scale 保持 1）。
+var fitW=(sc.clientWidth-8)/(COLS*cellW);
+var fitH=(sc.clientHeight-8)/(ROWS*rowH);
+var fit=Math.min(fitW,fitH);
+if(fit>0&&fit<scale)scale=fit;
+layout();syncWindow();
 if(window.IntersectionObserver){
   io=new IntersectionObserver(function(){syncWindow();},{root:sc,rootMargin:'200px'});
   io.observe(content);
@@ -251,10 +275,6 @@ if(window.IntersectionObserver){
 
     /** 背景 CSS：直接复用 PreviewBackground 的 cssBackground（含棋盘格渐变）。 */
     private fun bgOf(background: PreviewBackground): String = background.cssBackground
-
-    /** 行高 = 字宽 / aspect。等宽字体 1em 字宽约 0.6em，line-height 用 px 精确锁定。 */
-    private fun lineHeightPx(fontPx: Int, aspect: Float): String =
-        formatFloat(fontPx * 0.6f / aspect)
 
     /** JS 数值：最多三位小数，去掉无意义的 .0。 */
     private fun formatFloat(value: Float): String {
