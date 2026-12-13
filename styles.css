@@ -67,6 +67,11 @@ button{cursor:pointer}
 .chip:hover{filter:brightness(1.15)}
 .chip.selected{background:var(--green-dim);color:var(--green-text);font-weight:600;box-shadow:inset 0 0 0 1px var(--green)}
 
+/* 预设风格：双列网格，鼠标不必横向滑动 */
+.chip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px;overflow:visible;scrollbar-width:auto}
+.chip-grid::-webkit-scrollbar{display:block}
+.chip-grid .chip{width:100%;text-align:center}
+
 /* 宽度胶囊 */
 .pill-row{display:flex;gap:8px;justify-content:space-between}
 .pill{
