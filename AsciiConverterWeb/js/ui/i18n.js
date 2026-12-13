@@ -12,7 +12,7 @@ const ZH = {
   textFormat:'文本着色', outputFormat:'图片输出格式', previewBg:'预览背景',
   imagePreview:'图片预览', textPreview:'文本预览', noImage:'还没有图片',
   dropHint:'拖入图片，或点「打开图片」开始', exportImage:'导出图片',
-  openImage:'打开图片', importText:'导入文字', dragImageHere:'拖入图片或点击选择',
+  openImage:'打开图片', importText:'导入文字 / ASP', dragImageHere:'拖入图片或点击选择',
   columns:'列', zoom:'放大倍数', saved:'已保存', exported:'已导出',
   close:'关闭', cancel:'取消', confirm:'确定', reset:'重置', longPressEdit:'长按编辑'
 };
@@ -29,7 +29,7 @@ const EN = {
   textFormat:'Text Coloring', outputFormat:'Image Output Format', previewBg:'Preview Background',
   imagePreview:'Image Preview', textPreview:'Text Preview', noImage:'No image yet',
   dropHint:'Drop an image here, or click "Open Image"', exportImage:'Export Image',
-  openImage:'Open Image', importText:'Import Text', dragImageHere:'Drop an image or click to select',
+  openImage:'Open Image', importText:'Import Text / ASP', dragImageHere:'Drop an image or click to select',
   columns:'cols', zoom:'Zoom', saved:'Saved', exported:'Exported',
   close:'Close', cancel:'Cancel', confirm:'OK', reset:'Reset', longPressEdit:'Long-press to edit'
 };
@@ -46,7 +46,7 @@ const JA = {
   textFormat:'テキストの色', outputFormat:'画像出力形式', previewBg:'プレビュー背景',
   imagePreview:'画像プレビュー', textPreview:'テキストプレビュー', noImage:'画像がありません',
   dropHint:'画像をドロップ、または「画像を開く」をクリック', exportImage:'画像を書き出す',
-  openImage:'画像を開く', importText:'テキストを読み込む', dragImageHere:'画像をドロップまたはクリック',
+  openImage:'画像を開く', importText:'テキスト / ASP を読み込む', dragImageHere:'画像をドロップまたはクリック',
   columns:'列', zoom:'ズーム', saved:'保存しました', exported:'書き出しました',
   close:'閉じる', cancel:'キャンセル', confirm:'OK', reset:'リセット', longPressEdit:'長押しで編集'
 };

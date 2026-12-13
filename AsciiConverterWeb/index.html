@@ -13,7 +13,7 @@
     <div class="brand"><span class="brand-mark">&gt;_</span> ASCII 图片转换器 <span class="tag">网页版</span></div>
     <div class="top-actions">
       <button id="btnOpenImage" class="btn btn-primary">打开图片</button>
-      <button id="btnImportText" class="btn">导入文字</button>
+      <button id="btnImportText" class="btn" data-i18n="importText">导入文字 / ASP</button>
       <button id="btnDisguise" class="btn">🎭 伪装图片</button>
       <button id="btnBatch" class="btn">批量转换</button>
       <select id="langSelect" class="lang-select" title="界面语言">
@@ -35,7 +35,7 @@
       <!-- 预设风格 -->
       <section class="block">
         <h2 class="section-title" data-i18n="presetStyle">预设风格 <small data-i18n="presetHint">（点选，长按改参数）</small></h2>
-        <div class="chip-row" id="presetRow"></div>
+        <div class="chip-row chip-grid" id="presetRow"></div>
       </section>
 
       <!-- 常用宽度 -->
