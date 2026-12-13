@@ -110,6 +110,9 @@
     <string name="toast_copied">アスキーアートをクリップボードにコピーしました</string>
     <string name="toast_copy_failed">コピーに失敗しました：%1$s</string>
     <string name="toast_convert_failed">変換に失敗しました：%1$s</string>
+    <!-- 1.6.7: 文字幅の上限 -->
+    <string name="toast_width_over_limit">この画像の使える幅（%1$d 桁）を超えています。1 セルが 1 ピクセル未満になり、画像を等比縮小します</string>
+    <string name="toast_width_limited">画像が長すぎるため、使える %1$d 桁に設定しました</string>
     <string name="toast_no_image">先に画像を選んでください</string>
     <string name="toast_no_result">変換結果がまだありません。しばらくお待ちください</string>
     <string name="toast_permission_denied">ファイルの保存にはストレージの権限が必要です</string>

@@ -110,6 +110,9 @@
     <string name="toast_copied">字符画已复制到剪贴板</string>
     <string name="toast_copy_failed">复制失败：%1$s</string>
     <string name="toast_convert_failed">转换失败：%1$s</string>
+    <!-- 1.6.7：字符宽度上限 -->
+    <string name="toast_width_over_limit">超过这张图的可用宽度（%1$d 列）了：格子会不足 1 像素，画面会自动等比缩小</string>
+    <string name="toast_width_limited">原图太长，已按可用宽度设成 %1$d 列</string>
     <string name="toast_no_image">请先选一张图片</string>
     <string name="toast_no_result">还没有转换结果，请稍等</string>
     <string name="toast_permission_denied">需要存储权限才能保存文件</string>

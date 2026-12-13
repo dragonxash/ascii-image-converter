@@ -2121,6 +2121,15 @@ class MainActivity : BaseActivity() {
                         getString(R.string.settings_char_width_value, width)
                     updateOptions { it.copy(charLineWidth = width) }
                 }
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    // 拖到超过「最大可用列数」时提个醒：格子会不足 1 像素，
+                    // 或者被内存预算等比缩小——不说清楚用户只会觉得"图被压扁了"。
+                    val limit = maxUsefulColumnsNow()
+                    if (limit > 0 && options.charLineWidth > limit) {
+                        toast(getString(R.string.toast_width_over_limit, limit))
+                    }
+                }
             }
         )
 
@@ -2375,6 +2384,16 @@ class MainActivity : BaseActivity() {
         override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
     }
 
+    /**
+     * 当前这张图能用的最大列数；没有图就返回 0（表示"不限制"）。
+     *
+     * = min(原图像素宽, 内存预算允许的列数)，见 [AsciiArtConverter.maxUsefulColumns]。
+     */
+    private fun maxUsefulColumnsNow(): Int {
+        if (sourceWidth <= 0 || sourceHeight <= 0) return 0
+        return AsciiArtConverter.maxUsefulColumns(sourceWidth, sourceHeight)
+    }
+
     // endregion
 
     // region 数字直输
@@ -2475,20 +2494,24 @@ class MainActivity : BaseActivity() {
             getString(R.string.settings_quick_width_value, AppPrefs.quickWidth(this, 1))
         sheet.widthQuick2.text =
             getString(R.string.settings_quick_width_value, AppPrefs.quickWidth(this, 2))
-        // 「原始大小」：直接把字符宽度设成原图像素宽（1 字符 = 1 像素）
+        // 「原始大小」：字符宽度取这张图的**最大可用列数**
+        //   = min(原图像素宽, 内存预算允许的列数)
+        // 超过原图像素宽每格不足 1 像素（画面会糊），超过预算则会被等比缩小——
+        // 两个约束都算进去，才是真正能用的最大值。
         sheet.widthOriginal.setOnClickListener {
             if (sourceWidth <= 0) {
                 toast(getString(R.string.toast_no_image))
                 return@setOnClickListener
             }
-            val target = sourceWidth.coerceIn(
-                AsciiArtConverter.MIN_CHAR_LINE_WIDTH,
-                AsciiArtConverter.MAX_CHAR_LINE_WIDTH
-            )
+            val target = AsciiArtConverter.maxUsefulColumns(sourceWidth, sourceHeight)
             updateOptions { it.copy(charLineWidth = target) }
             sheet.charWidthSb.progress = options.charLineWidthInPercent()
             sheet.charWidthValueTv.text =
                 getString(R.string.settings_char_width_value, options.charLineWidth)
+            if (target < sourceWidth) {
+                // 原图太长/太高，预算把列数压下来了，说清楚免得以为按钮失灵
+                toast(getString(R.string.toast_width_limited, target))
+            }
         }
     }
 

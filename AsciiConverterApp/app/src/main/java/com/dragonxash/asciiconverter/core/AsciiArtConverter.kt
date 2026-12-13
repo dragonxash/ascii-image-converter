@@ -39,8 +39,8 @@ object AsciiArtConverter {
      *
      * 每一格在内存里要占 4 个 Int（字符下标 / 颜色 / 亮度 / 采样像素），
      * 100 万格就是 16MB，再叠上位图就很容易 OOM 了。
-     * 列数是用户说了算的，所以只能从**行数**上封顶——
-     * 超过就把行数砍下来（极端长宽比的图会被略微压扁，好过直接崩）。
+     * 列数是用户说了算的，所以超预算时**列和行一起等比缩小**（见 [buildGrid]）——
+     * 只砍行数会把画面纵向压扁，比例全塌。
      */
     const val MAX_CELL_COUNT = 1_500_000
 
@@ -388,8 +388,21 @@ object AsciiArtConverter {
      */
     fun buildGrid(source: Bitmap, options: AsciiArtOptions, forText: Boolean = false): AsciiArtGrid {
         val fixed = options.clamp()
-        val columns = fixed.charLineWidth
-        val rows = rowsOf(source, fixed, columns, forText)
+        val requestedColumns = fixed.charLineWidth
+        // 预算按**位图行数**算缩放系数（不看 forText），
+        // 这样 buildGrid(forText=true) 和 buildGrid(forText=false) 缩放出的列数一致，
+        // 导出的文本和位图才对得上。
+        val bitmapRows = rowsOf(source, fixed, requestedColumns, forText = false)
+        var columns = requestedColumns
+        var rows = rowsOf(source, fixed, requestedColumns, forText)
+        // 格子总数超预算时**等比缩小整个网格**（列和行一起缩），
+        // 而不是只砍行数——只砍行数会让画面纵向压扁，比例全塌。
+        val cells = columns.toLong() * rows.toLong()
+        if (cells > MAX_CELL_COUNT) {
+            val scale = sqrt(MAX_CELL_COUNT.toDouble() / cells.toDouble())
+            columns = max(1, (columns * scale).toInt())
+            rows = max(1, (rows * scale).toInt())
+        }
         val cellCount = columns * rows
         val charIndices = IntArray(cellCount)
         val cellColors = IntArray(cellCount)
@@ -445,18 +458,42 @@ object AsciiArtConverter {
     }
 
     /**
+     * 这张图**能用的最大列数**——也就是「自动读取图片最高宽度」的那个数。
+     *
+     * 两个约束，取小的那个：
+     * 1. **每格至少 1 像素宽**：列数超过原图像素宽之后，每格不足 1 像素，
+     *    字形画出来只有亚像素大小，画面会糊成一片（用户看到的「变扁」）。
+     * 2. **内存预算**：列² × 高/宽 ≤ [MAX_CELL_COUNT]，否则要么等比缩小，
+     *    要么 OOM。
+     *
+     * @param sourceWidth  原图像素宽（解码后的实际宽度）
+     * @param sourceHeight 原图像素高
+     */
+    fun maxUsefulColumns(sourceWidth: Int, sourceHeight: Int): Int {
+        if (sourceWidth <= 0 || sourceHeight <= 0) return MAX_CHAR_LINE_WIDTH
+        val w = sourceWidth.toDouble()
+        val h = sourceHeight.toDouble()
+        // 列² × (高/宽) ≤ 格子总数上限  →  列 ≤ sqrt(上限 × 宽/高)
+        val byBudget = sqrt(MAX_CELL_COUNT * w / h).toInt()
+        val byPixels = sourceWidth
+        return max(
+            MIN_CHAR_LINE_WIDTH,
+            min(min(byBudget, byPixels), MAX_CHAR_LINE_WIDTH)
+        )
+    }
+
+    /**
      * 网格行数：列数 × 高/宽，格子保持正方形。
      * 文本模式再乘 [AsciiArtOptions.textAspectRatio] 补偿字形高宽比。
      *
-     * 最后按 [MAX_CELL_COUNT] 给行数封顶——列数是用户定的，只能从行这边限。
+     * 这里**不**按 [MAX_CELL_COUNT] 截断行数——只砍行数会让画面纵向压扁。
+     * 预算由 [buildGrid] 统一处理：列和行一起等比缩小，比例不变。
      */
     private fun rowsOf(source: Bitmap, options: AsciiArtOptions, columns: Int, forText: Boolean): Int {
         val width = source.width.coerceAtLeast(1).toFloat()
         val height = source.height.coerceAtLeast(1).toFloat()
         val aspectRatio = if (forText) options.textAspectRatio else 1.0f
-        val wanted = max(1, (columns.toFloat() * height / width * aspectRatio).toInt())
-        val maxRows = max(1, MAX_CELL_COUNT / max(1, columns))
-        return min(wanted, maxRows)
+        return max(1, (columns.toFloat() * height / width * aspectRatio).toInt())
     }
 
     /** 把图片缩到网格大小，透明像素先按背景色压平。 */
@@ -484,7 +521,11 @@ object AsciiArtConverter {
 
     /** 把网格画成一张图（格子是正方形）。 */
     private fun renderBitmap(source: Bitmap, grid: AsciiArtGrid, options: AsciiArtOptions): Bitmap {
-        val targetWidth = source.width.coerceIn(grid.columns, MAX_OUTPUT_WIDTH)
+        // 目标宽度：格子至少 1 像素宽，所以不能低于列数；
+        // 同时不超过 MAX_OUTPUT_WIDTH（除非列数本身就已经超过它，那只能以列数为准）。
+        // ⚠️ 这里不能写成 coerceIn(min, max)：列数 > MAX_OUTPUT_WIDTH 时会抛
+        // "Cannot coerce value to an empty range"，直接崩掉。
+        val targetWidth = max(grid.columns, min(source.width, MAX_OUTPUT_WIDTH))
         return renderGrid(
             grid = grid,
             options = options,

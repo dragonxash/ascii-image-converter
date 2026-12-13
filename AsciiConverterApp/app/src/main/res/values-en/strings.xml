@@ -108,6 +108,9 @@
     <string name="toast_copied">ASCII art copied to clipboard</string>
     <string name="toast_copy_failed">Copy failed: %1$s</string>
     <string name="toast_convert_failed">Convert failed: %1$s</string>
+    <!-- 1.6.7: char width limit -->
+    <string name="toast_width_over_limit">Over this image\'s usable width (%1$d columns): cells fall below 1 pixel, so the picture is scaled down proportionally</string>
+    <string name="toast_width_limited">Image is too tall, so the width was set to the usable %1$d columns</string>
     <string name="toast_no_image">Pick an image first</string>
     <string name="toast_no_result">No result yet, please wait</string>
     <string name="toast_permission_denied">Storage permission is required to save files</string>
