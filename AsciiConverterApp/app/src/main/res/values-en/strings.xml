@@ -68,6 +68,8 @@
     <string name="toast_render_done">Done — see the main screen</string>
     <string name="toast_txt_loaded">Loaded %1$s</string>
     <string name="toast_ansi_detected">Detected ANSI color: %1$d colors</string>
+    <!-- Auto-switch visual style on text import, from marker or content -->
+    <string name="toast_auto_style">Detected "%1$s" — switched to "%2$s" style</string>
 
     <!-- Style settings -->
     <string name="settings_title">Style</string>
@@ -89,8 +91,13 @@
     <string name="settings_blocks_only_desc">Fill each cell with its image color, no glyph. Set block size with "Character width"</string>
     <string name="settings_monospace">Monospace font</string>
     <string name="settings_monospace_desc">Looks more like a terminal</string>
-    <string name="settings_text_mode">Text preview</string>
-    <string name="settings_text_mode_desc">See the raw characters, long press to copy</string>
+    <string name="settings_text_mode">Text preview (HTML)</string>
+    <string name="settings_text_mode_desc">Font auto-fits the screen to show the whole image; pinch to zoom for details while keeping colors</string>
+    <string name="preview_bg_label">Preview background (image &amp; text)</string>
+    <string name="preview_bg_pure_black">Pure black</string>
+    <string name="preview_bg_dark_black">Dark</string>
+    <string name="preview_bg_white">White</string>
+    <string name="preview_bg_transparent">Transparent</string>
     <string name="settings_reset">Reset</string>
     <string name="settings_done">Done</string>
 

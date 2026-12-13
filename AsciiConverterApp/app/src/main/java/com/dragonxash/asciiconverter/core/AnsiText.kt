@@ -388,6 +388,55 @@ object AnsiText {
         return seen.size
     }
 
+    /**
+     * 从文本本身推断它原本是哪种颜色格式，给「导入时自动套用视觉风格」当兜底。
+     *
+     * 判据来自本 App 自己的编码特征：
+     * - 完全没有 ANSI 转义（[decode] 返回 null）→ [AnsiTextFormat.Plain]；
+     * - 有颜色，但**每个通道都是 17 的倍数**，且总色数不超过 16 → [AnsiTextFormat.Palette16]。
+     *   因为 16 色模式导出前会经 [Pc98Quantizer.nearestIn] 吸附到 4 bit 网格上，
+     *   值必落在 0/17/34/.../255 这 16 级（见 [Pc98Quantizer.snapChannel]）；
+     * - 其余 → [AnsiTextFormat.TrueColor]。
+     *
+     * 这是启发式，不是完美判别：一张恰好只用 16 级灰度的真彩图会被认成 16 色。
+     * 但那种图两种格式渲染出来视觉一致，无所谓；带风格标记的文件直接读标记，不走这里。
+     */
+    fun detectFormat(raw: String): AnsiTextFormat {
+        val lines = decode(raw) ?: return AnsiTextFormat.Plain
+        val seen = HashSet<Int>()
+        var hasColor = false
+        var allSnapped = true
+        lines.forEach { line ->
+            line.colors?.forEach { color ->
+                if (color == NO_COLOR) {
+                    return@forEach
+                }
+                hasColor = true
+                seen.add(color)
+                if (allSnapped && !isPc98Color(color)) {
+                    allSnapped = false
+                }
+            }
+        }
+        if (!hasColor) {
+            // 有 ESC 但没解析出实际颜色（例如只有粗体码），按纯字符算
+            return AnsiTextFormat.Plain
+        }
+        return if (allSnapped && seen.size <= PALETTE_SIZE) {
+            AnsiTextFormat.Palette16
+        } else {
+            AnsiTextFormat.TrueColor
+        }
+    }
+
+    /** @return 颜色的三个通道是否都落在 PC-98 的 16 级网格上（17 的倍数）。 */
+    private fun isPc98Color(color: Int): Boolean {
+        val step = Pc98Quantizer.CHANNEL_STEP
+        return Color.red(color) % step == 0 &&
+            Color.green(color) % step == 0 &&
+            Color.blue(color) % step == 0
+    }
+
     /** @return 去掉所有 ANSI 转义之后的纯字符文本。 */
     fun stripAnsi(raw: String): String {
         if (!raw.contains(ESC)) {

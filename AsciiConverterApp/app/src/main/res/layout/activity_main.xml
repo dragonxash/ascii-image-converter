@@ -64,6 +64,17 @@
 
         </com.dragonxash.asciiconverter.ZoomPaneLayout>
 
+        <!-- HTML 文本预览：与缩放容器平级，自己负责横向滚动和双指缩放。
+             放在 preview_pane 之外是为了不让外层 ZoomPaneLayout 的矩阵缩放和
+             WebView 自己的缩放打架。文本预览模式下显示它、隐藏 preview_pane。 -->
+        <WebView
+            android:id="@+id/ascii_html_wv"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/bg_deep"
+            android:visibility="gone"
+            tools:visibility="gone" />
+
         <!-- 还没有图片时的引导 -->
         <LinearLayout
             android:id="@+id/empty_group"

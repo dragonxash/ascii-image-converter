@@ -12,6 +12,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -25,6 +28,8 @@ import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebSettings
+import android.webkit.WebView
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.GridLayout
@@ -55,12 +60,15 @@ import com.dragonxash.asciiconverter.core.ContentStreams
 import com.dragonxash.asciiconverter.core.Diagnostics
 import com.dragonxash.asciiconverter.core.DitherFamily
 import com.dragonxash.asciiconverter.core.DitherMode
+import com.dragonxash.asciiconverter.core.HtmlPreview
 import com.dragonxash.asciiconverter.core.MirageTank
 import com.dragonxash.asciiconverter.core.MirageTankImages
 import com.dragonxash.asciiconverter.core.OutputFormat
+import com.dragonxash.asciiconverter.core.StyleMarker
 import com.dragonxash.asciiconverter.core.Pc98Quantizer
 import com.dragonxash.asciiconverter.core.PictureDecoder
 import com.dragonxash.asciiconverter.core.Preset
+import com.dragonxash.asciiconverter.core.PreviewBackground
 import com.dragonxash.asciiconverter.core.SourceCache
 import com.dragonxash.asciiconverter.core.WebpDisguise
 import com.dragonxash.asciiconverter.core.TextSource
@@ -123,6 +131,14 @@ class MainActivity : BaseActivity() {
     /** 导入进来的原始文本，改参数后重新渲染要用。 */
     private var importedText: String? = null
 
+    /**
+     * 导入时用户给的原文（可能带风格标记行）。
+     *
+     * 只用于界面重建后回填：[importedText] 是剥掉标记的正文，写回缓存后标记就没了，
+     * 重建时再 resolve 会推断错预设。留着原文回填才能把当初的标记一起还原。
+     */
+    private var importedRawText: String? = null
+
     /** 「文字导入」的输出宽度。 */
     private var importOutputWidth: Int = AsciiArtConverter.DEFAULT_IMPORT_WIDTH
 
@@ -150,6 +166,13 @@ class MainActivity : BaseActivity() {
 
     /** 「输出图片格式」的三个标签，同上。 */
     private val outputFormatChips = mutableMapOf<OutputFormat, Chip>()
+
+    /** 预览背景的四个标签（图片预览 + HTML 文本预览共用）。 */
+    private val previewBgChips = mutableMapOf<PreviewBackground, Chip>()
+    private var previewBackground: PreviewBackground = PreviewBackground.default
+
+    /** 透明背景用的棋盘格 drawable，按需生成一次后复用。 */
+    private var checkerboardDrawable: Drawable? = null
 
     /**
      * 调色板面板里正在编辑的 16 色。
@@ -479,6 +502,7 @@ class MainActivity : BaseActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         textFormat = AppPrefs.textFormat(this)
+        previewBackground = AppPrefs.previewBackground(this)
         options = options.copy(mod = AppPrefs.selectedMod(this))
         bindViews()
         // 切换语言会让界面重建，重建时把之前选的图和参数接回来
@@ -539,7 +563,8 @@ class MainActivity : BaseActivity() {
         outState.putString(KEY_CAPTURE, pendingCaptureFile?.absolutePath)
         // 导入的文本可能很大，塞 Bundle 有 TransactionTooLarge 的风险，落一份到 cache
         if (sourceIsText) {
-            importedText?.let { text ->
+            // 存原文（带标记）：重建时 applyImportedText 才能读到标记、还原同一个预设
+            (importedRawText ?: importedText)?.let { text ->
                 runCatching { File(cacheDir, IMPORT_STASH_FILE).writeText(text) }
             }
         }
@@ -653,6 +678,21 @@ class MainActivity : BaseActivity() {
         binding.batchBtn.clicks { batchLauncher.launch(BatchActivity.createIntent(this, options)) }
         binding.saveBtn.clicks { saveImageFile() }
         binding.shareBtn.clicks { shareResult() }
+
+        // 虚拟滚动 HTML 文本预览：本地生成的文档，需要 JS 执行虚拟滚动脚本。
+        // 文本是可选中/复制的 DOM 文本；双指缩放保留，HUD 的 +/− 调整压缩比例。
+        binding.asciiHtmlWv.settings.apply {
+            javaScriptEnabled = true
+            setSupportZoom(true)
+            builtInZoomControls = true
+            displayZoomControls = false
+            loadWithOverviewMode = false
+            useWideViewPort = false
+            cacheMode = WebSettings.LOAD_NO_CACHE
+        }
+        binding.asciiHtmlWv.setBackgroundColor(
+            ContextCompat.getColor(this, R.color.bg_deep)
+        )
 
         // 预览区双指缩放：放大后才显示倍数角标，点角标回 1×
         binding.previewPane.onScaleChanged = { updateZoomChip(it) }
@@ -875,7 +915,8 @@ class MainActivity : BaseActivity() {
             if (intent.action == Intent.ACTION_SEND) {
                 val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
                 if (!shared.isNullOrBlank()) {
-                    applyImportedText(shared)
+                    val mark = applyImportedText(shared)
+                    toast(styleNotice(mark))
                 }
             }
             return
@@ -930,6 +971,7 @@ class MainActivity : BaseActivity() {
         // 换成图片源了，之前导入的文字作废
         sourceIsText = false
         importedText = null
+        importedRawText = null
         sourceFile = null
         binding.emptyGroup.visibility = View.GONE
         // 换图了，预览回到 1×，别让上一张的放大倍数跟过来
@@ -982,11 +1024,19 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    /**
+     * 预览背景对所有预览统一生效（含导出，所见即所得）。
+     * 渲染时用它覆盖 options 的背景色；透明模式用全透明像素，
+     * 预览容器再垫棋盘格 drawable 表示"这里是透明的"。
+     */
+    private fun optionsForPreview(): AsciiArtOptions =
+        options.copy(backgroundColor = previewBackground.solidArgb ?: Color.TRANSPARENT)
+
     private suspend fun doConvert() {
         val file = sourceFile ?: return
         showLoading(true)
         try {
-            val snapshotOptions = options
+            val snapshotOptions = optionsForPreview()
             val converted = withContext(Dispatchers.Default) {
                 // 只读本地文件——不再回头去开相册给的 Uri
                 val bitmap = PictureDecoder.decode(file)
@@ -1021,7 +1071,6 @@ class MainActivity : BaseActivity() {
     }
 
     private fun renderResult(converted: AsciiArtResult) {
-        binding.previewPane.visibility = View.VISIBLE
         binding.infoTv.visibility = View.VISIBLE
         // 文字导入没有源图尺寸，换成另一套文案
         binding.infoTv.text = if (sourceIsText) {
@@ -1041,29 +1090,86 @@ class MainActivity : BaseActivity() {
                 converted.charCount
             )
         }
-        binding.previewPane.setBackgroundColor(options.backgroundColor)
+
         if (textMode) {
-            binding.asciiArtIv.visibility = View.GONE
-            binding.asciiTextTv.visibility = View.VISIBLE
-            binding.asciiTextTv.setTextColor(options.foregroundColor)
-            binding.asciiTextTv.setBackgroundColor(options.backgroundColor)
-            binding.asciiTextTv.text = converted.text.orEmpty()
-            applyTextSize(converted.columns)
+            // HTML 预览：字号按屏宽自适应，默认能看全图；想看细节再双指放大。
+            // 用 grid 里的真实颜色上色；没有 grid 时退回纯文本、用前景色。
+            binding.previewPane.visibility = View.GONE
+            binding.asciiHtmlWv.visibility = View.VISIBLE
+            binding.zoomResetTv.visibility = View.GONE
+            val html = HtmlPreview.toHtml(
+                grid = converted.grid,
+                text = converted.text,
+                previewBackground = previewBackground,
+                foreground = options.foregroundColor,
+                aspectRatio = options.textAspectRatio,
+                fontPx = htmlFontPx(converted.columns)
+            )
+            binding.asciiHtmlWv.loadDataWithBaseURL(
+                null, html, "text/html", "UTF-8", null
+            )
         } else {
+            // 切回图片预览：主动释放虚拟滚动侧的字符/颜色数组，避免大图常驻内存。
+            // 下次切回文本模式会重新生成文档，数据不会丢。
+            binding.asciiHtmlWv.evaluateJavascript(
+                "if(window.releasePreviewData)window.releasePreviewData();", null
+            )
+            binding.asciiHtmlWv.visibility = View.GONE
             binding.asciiTextTv.visibility = View.GONE
+            binding.previewPane.visibility = View.VISIBLE
+            // 图片预览背景跟随全局设置：透明模式用棋盘格，其余用实色。
+            // bitmap 本身已按 previewBackground 渲染（见 optionsForPreview），
+            // 这里再给容器垫一层，覆盖字符间隙/留白处。
+            applyContainerBackground(binding.previewPane)
+            applyContainerBackground(binding.asciiArtIv)
             binding.asciiArtIv.visibility = View.VISIBLE
-            binding.asciiArtIv.setBackgroundColor(options.backgroundColor)
             binding.asciiArtIv.setImageBitmap(converted.bitmap)
         }
     }
 
-    /** 让文本预览正好铺满屏幕宽度，不用横向滚动。 */
-    private fun applyTextSize(columns: Int) {
-        val padding = binding.asciiTextTv.paddingLeft + binding.asciiTextTv.paddingRight
-        binding.asciiTextTv.setTextSize(
-            TypedValue.COMPLEX_UNIT_PX,
-            previewTextSizePx(columns, padding)
-        )
+    /**
+     * HTML 默认能看全图：按可用屏宽和列数反推字号（等宽字符宽约 0.6em），
+     * 再夹到 [HtmlPreview.MIN_FONT_PX, HtmlPreview.MAX_FONT_PX]。
+     * 字号再小也只影响初始视图，用户仍可双指放大看单个字符。
+     */
+    private fun htmlFontPx(columns: Int): Int {
+        val metrics = resources.displayMetrics
+        val available = (metrics.widthPixels - 8 * metrics.density).coerceAtLeast(64f)
+        val usable = (available - 12 * metrics.density).coerceAtLeast(32f)
+        val raw = usable / (columns.coerceAtLeast(1) * 0.6f)
+        return raw.toInt().coerceIn(HtmlPreview.MIN_FONT_PX, HtmlPreview.MAX_FONT_PX)
+    }
+
+    /** 给图片预览的容器垫背景：纯色直给，透明用棋盘格 drawable 平铺。 */
+    private fun applyContainerBackground(view: View) {
+        val solid = previewBackground.solidArgb
+        if (solid != null) {
+            view.setBackgroundColor(solid)
+        } else {
+            if (checkerboardDrawable == null) {
+                checkerboardDrawable = buildCheckerboardDrawable()
+            }
+            view.background = checkerboardDrawable
+        }
+    }
+
+    /** 16×16 灰白棋盘格，ARGB_8888 + REPEAT 平铺。 */
+    private fun buildCheckerboardDrawable(): Drawable {
+        val cell = 16
+        val bmp = Bitmap.createBitmap(cell * 2, cell * 2, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val paint = Paint()
+        paint.style = Paint.Style.FILL
+        paint.color = Color.parseColor("#4A4A4A")
+        canvas.drawRect(0f, 0f, cell.toFloat(), cell.toFloat(), paint)
+        canvas.drawRect(cell.toFloat(), cell.toFloat(), (cell * 2).toFloat(), (cell * 2).toFloat(), paint)
+        paint.color = Color.parseColor("#D8D8D8")
+        canvas.drawRect(cell.toFloat(), 0f, (cell * 2).toFloat(), cell.toFloat(), paint)
+        canvas.drawRect(0f, cell.toFloat(), cell.toFloat(), (cell * 2).toFloat(), paint)
+        return BitmapDrawable(resources, bmp).apply {
+            setTileModeX(Shader.TileMode.REPEAT)
+            setTileModeY(Shader.TileMode.REPEAT)
+        }
     }
 
     /** @return 让 [columns] 列字符刚好铺满可用宽度的字号（像素）。 */
@@ -1085,9 +1191,23 @@ class MainActivity : BaseActivity() {
 
     // region 文字导入（文字 → 图片）
 
-    /** 把 [text] 设成当前源并渲染，样式面板再改参数会走 [reschedule] 重新渲染。 */
-    private fun applyImportedText(text: String) {
-        importedText = text
+    /**
+     * 把 [text] 设成当前源并渲染，样式面板再改参数会走 [reschedule] 重新渲染。
+     *
+     * 先过一遍 [StyleMarker]：读出导出时埋的视觉风格标记（读不到就按 ANSI 特征推断），
+     * 把界面切到对应预设，再把标记行剥掉——否则那行注释会被当成一行字符画渲染出来。
+     * 预设改的 charLineWidth 不影响这里：导入渲染的宽度由导入面板的 importOutputWidth 单独控制。
+     *
+     * @return 实际生效的风格，调用方拿它拼提示语。
+     */
+    private fun applyImportedText(text: String): StyleMarker.Mark {
+        val (mark, cleanText) = StyleMarker.resolve(text)
+        // Custom 的 applyTo 原样返回，套上去等于没动，无需特判
+        options = mark.preset.applyTo(options)
+        styleSheetBinding?.let { syncStyleSheet(it) }
+
+        importedText = cleanText
+        importedRawText = text
         sourceIsText = true
         sourceFile = null
         sourceName = null
@@ -1099,7 +1219,15 @@ class MainActivity : BaseActivity() {
         // 换了内容，预览回到 1×
         resetPreviewZoom()
         scheduleImportRender(0L)
+        return mark
     }
+
+    /** @return 导入时自动套用视觉风格的提示语。 */
+    private fun styleNotice(mark: StyleMarker.Mark): String = getString(
+        R.string.toast_auto_style,
+        getString(mark.format.titleRes),
+        getString(mark.preset.titleRes)
+    )
 
     private fun scheduleImportRender(delayMs: Long) {
         val text = importedText ?: return
@@ -1116,7 +1244,7 @@ class MainActivity : BaseActivity() {
         showLoading(true)
         try {
             val width = importOutputWidth
-            val snapshot = options
+            val snapshot = optionsForPreview()
             val rendered = withContext(Dispatchers.Default) {
                 AsciiArtConverter.importText(text, snapshot, width)
             }
@@ -1170,8 +1298,8 @@ class MainActivity : BaseActivity() {
             val sheet = importSheetBinding
             // 大文本塞进 EditText 会让界面卡死（556 KB 级别实测会卡），直接走渲染
             if (sheet == null || decoded.text.length > 60000) {
-                applyImportedText(decoded.text)
-                toast(getString(R.string.toast_asp_imported))
+                val mark = applyImportedText(decoded.text)
+                toast(getString(R.string.toast_asp_imported) + "\n" + styleNotice(mark))
                 return@launch
             } else {
                 sheet.importEt.setText(decoded.text)
@@ -1750,15 +1878,8 @@ class MainActivity : BaseActivity() {
                 return@clicks
             }
             dialog.dismiss()
-            applyImportedText(text)
-            val colors = ansiColorCount(text)
-            toast(
-                if (colors > 0) {
-                    getString(R.string.toast_ansi_detected, colors)
-                } else {
-                    getString(R.string.toast_render_done)
-                }
-            )
+            val mark = applyImportedText(text)
+            toast(styleNotice(mark))
         }
 
         dialog.show()
@@ -1775,8 +1896,8 @@ class MainActivity : BaseActivity() {
                 val sheetBinding = importSheetBinding
                 if (sheetBinding == null) {
                     // 面板被关掉了也别白读，直接拿去渲染
-                    applyImportedText(text)
-                    toast(noticeFor(text, colors))
+                    val mark = applyImportedText(text)
+                    toast(noticeFor(text, colors) + "\n" + styleNotice(mark))
                     return@launch
                 }
                 sheetBinding.importEt.setText(text)
@@ -1810,7 +1931,8 @@ class MainActivity : BaseActivity() {
             return
         }
         sheetBinding.importInfoTv.text = runCatching {
-            val grid = AsciiArtConverter.parseAsciiText(text)
+            // 剥掉风格标记行再统计，免得那行注释被当成字符画多算一行/多算宽度
+            val grid = AsciiArtConverter.parseAsciiText(StyleMarker.strip(text))
             getString(R.string.import_info, grid.columns, grid.rows, grid.cellCount)
         }.getOrDefault("")
     }
@@ -1858,9 +1980,9 @@ class MainActivity : BaseActivity() {
             ?.setBackgroundColor(ContextCompat.getColor(this, R.color.bg_surface_high))
 
         sheetBinding.textCopyBtn.clicks { copyTextOutput() }
-        sheetBinding.textSaveBtn.clicks { textForFormat()?.let { saveTextFile(it) } }
+        sheetBinding.textSaveBtn.clicks { textForExport()?.let { saveTextFile(it) } }
         sheetBinding.textExportAspBtn.clicks {
-            val text = textForFormat()
+            val text = textForExport()
             if (text.isNullOrBlank()) {
                 // 没有渲染结果时明确提示，别让按钮看起来"点了没反应"
                 toast(getString(R.string.toast_import_empty))
@@ -1868,9 +1990,9 @@ class MainActivity : BaseActivity() {
                 exportAsp(text, options.charLineWidth)
             }
         }
-        sheetBinding.textShareBtn.clicks { textForFormat()?.let { shareTextFile(it) } }
+        sheetBinding.textShareBtn.clicks { textForExport()?.let { shareTextFile(it) } }
         sheetBinding.textShareAspBtn.clicks {
-            val text = textForFormat()
+            val text = textForExport()
             if (text.isNullOrBlank()) {
                 toast(getString(R.string.toast_import_empty))
             } else {
@@ -1913,6 +2035,17 @@ class MainActivity : BaseActivity() {
         val converted = result ?: return null
         val grid = converted.grid ?: return converted.text
         return AnsiText.encode(grid, textFormat)
+    }
+
+    /**
+     * @return 用于保存 / 分享 / 复制的文本，正文前埋一行视觉风格标记。
+     *
+     * 只有真正流出去的文本才带标记；屏幕预览走 [textForFormat]，免得那行注释出现在预览里。
+     * 标记里的预设取当前界面实际生效的 [Preset.detect]，格式取 [textFormat]。
+     */
+    private fun textForExport(): String? {
+        val raw = textForFormat() ?: return null
+        return StyleMarker.embed(raw, Preset.detect(options), textFormat)
     }
 
     /** 刷新预览正文、格式说明和体积统计。 */
@@ -1965,7 +2098,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun copyTextOutput() {
-        val text = textForFormat()
+        val text = textForExport()
         if (text.isNullOrEmpty()) {
             toast(getString(R.string.toast_text_empty))
             return
@@ -1987,6 +2120,7 @@ class MainActivity : BaseActivity() {
         buildPresetChips(sheetBinding)
         buildDitherChips(sheetBinding)
         buildOutputFormatChips(sheetBinding)
+        buildPreviewBgChips(sheetBinding)
 
         val dialog = BottomSheetDialog(this)
         dialog.setContentView(sheetBinding.root)
@@ -2108,6 +2242,31 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    /** 建 HTML 文本预览背景的四个标签。点一下即存偏好并刷新预览。 */
+    private fun buildPreviewBgChips(sheetBinding: DialogStyleBinding) {
+        sheetBinding.previewBgGroup.removeAllViews()
+        previewBgChips.clear()
+        PreviewBackground.entries.forEach { background ->
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                text = getString(background.titleRes)
+                isCheckable = true
+                isClickable = true
+                setOnClickListener {
+                    if (!syncingChips) {
+                        setPreviewBackground(background)
+                        // 背景现在是渲染参数，改动要重出结果（图片/文本都走这条）。
+                        // HTML 预览同时也直接读 previewBackground，重绘一次即可。
+                        reschedule(0L)
+                        result?.let { renderResult(it) }
+                    }
+                }
+            }
+            previewBgChips[background] = chip
+            sheetBinding.previewBgGroup.addView(chip)
+        }
+    }
+
     /** 把面板上的操作接回参数，改完立刻重新转换。 */
     private fun wireStyleSheet(sheetBinding: DialogStyleBinding, dialog: BottomSheetDialog) {
         sheetBinding.charWidthSb.setOnSeekBarChangeListener(
@@ -2219,8 +2378,18 @@ class MainActivity : BaseActivity() {
 
     private fun applyPreset(preset: Preset) {
         options = preset.applyTo(options)
+        // 背景跟随预设联动：报纸→白，其余→纯黑（用户仍可在 chip 组手动覆盖）
+        setPreviewBackground(PreviewBackground.recommendedFor(preset))
         styleSheetBinding?.let { syncStyleSheet(it) }
         reschedule(0L)
+    }
+
+    /** 统一入口：改预览背景内存值 + 偏好，并同步面板高亮。 */
+    private fun setPreviewBackground(background: PreviewBackground) {
+        if (previewBackground == background) return
+        previewBackground = background
+        AppPrefs.setPreviewBackground(this, background)
+        styleSheetBinding?.let { syncPreviewBgChips(it, background) }
     }
 
     /**
@@ -2260,6 +2429,7 @@ class MainActivity : BaseActivity() {
             sheetBinding.textModeSw.isChecked = textMode
             syncDitherChips(sheetBinding, options.dither)
             syncOutputFormatChips(sheetBinding, AppPrefs.outputFormat(this))
+            syncPreviewBgChips(sheetBinding, previewBackground)
             syncPc98Ui(sheetBinding)
             syncBlocksOnlyUi(sheetBinding)
         } finally {
@@ -2306,6 +2476,23 @@ class MainActivity : BaseActivity() {
                 sheetBinding.outputFormatGroup.check(chip.id)
             } else {
                 sheetBinding.outputFormatGroup.clearCheck()
+            }
+        } finally {
+            syncingChips = false
+        }
+    }
+
+    private fun syncPreviewBgChips(
+        sheetBinding: DialogStyleBinding,
+        current: PreviewBackground
+    ) {
+        syncingChips = true
+        try {
+            val chip = previewBgChips[current]
+            if (chip != null) {
+                sheetBinding.previewBgGroup.check(chip.id)
+            } else {
+                sheetBinding.previewBgGroup.clearCheck()
             }
         } finally {
             syncingChips = false
@@ -3065,8 +3252,8 @@ class MainActivity : BaseActivity() {
                 val colors = ansiColorCount(text)
                 val sheetBinding = importSheetBinding
                 if (sheetBinding == null) {
-                    applyImportedText(text)
-                    toast(noticeFor(text, colors))
+                    val mark = applyImportedText(text)
+                    toast(noticeFor(text, colors) + "\n" + styleNotice(mark))
                     return@launch
                 }
                 sheetBinding.importEt.setText(text)

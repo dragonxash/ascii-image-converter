@@ -70,6 +70,8 @@
     <string name="toast_render_done">生成しました。メイン画面をご覧ください</string>
     <string name="toast_txt_loaded">%1$s を読み込みました</string>
     <string name="toast_ansi_detected">ANSI カラーを検出：%1$d 色</string>
+    <!-- テキスト読み込み時にマーカー/内容から視覚スタイルを自動切替 -->
+    <string name="toast_auto_style">「%1$s」と認識し、「%2$s」スタイルに切り替えました</string>
 
     <!-- スタイル設定 -->
     <string name="settings_title">スタイル設定</string>
@@ -91,8 +93,13 @@
     <string name="settings_blocks_only_desc">セル全体を元画像の色で塗り、文字は描きません。ブロックの大きさは「文字幅」で調整します</string>
     <string name="settings_monospace">等幅フォント</string>
     <string name="settings_monospace_desc">よりターミナルらしくなります</string>
-    <string name="settings_text_mode">テキストプレビュー</string>
-    <string name="settings_text_mode_desc">文字そのものを表示します。長押しでコピーできます</string>
+    <string name="settings_text_mode">テキストプレビュー（HTML）</string>
+    <string name="settings_text_mode_desc">文字サイズを画面に自動調整し、全体を表示。ピンチズームで色付きの詳細を確認できます</string>
+    <string name="preview_bg_label">プレビュー背景（画像とテキスト）</string>
+    <string name="preview_bg_pure_black">純黒</string>
+    <string name="preview_bg_dark_black">暗い黒</string>
+    <string name="preview_bg_white">白</string>
+    <string name="preview_bg_transparent">透明</string>
     <string name="settings_reset">初期設定に戻す</string>
     <string name="settings_done">完了</string>
 

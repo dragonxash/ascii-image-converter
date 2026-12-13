@@ -378,7 +378,7 @@ class ZoomPaneLayout @JvmOverloads constructor(
         /** 最小 1×：缩到比铺满还小没有意义，而且「往里捏就复位」也更好理解。 */
         const val MIN_SCALE = 1f
 
-        /** 字符画放太大只会看到一堆色块，8 倍够读最小的字了。 */
-        const val MAX_SCALE = 8f
+        /** 字符画放大上限。16 倍，方便看清每个字符的字形。 */
+        const val MAX_SCALE = 16f
     }
 }

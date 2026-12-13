@@ -17,6 +17,9 @@ object AppPrefs {
 
     private const val KEY_OUTPUT_FORMAT = "output_format"
 
+    /** HTML 文本预览的背景（纯黑/深黑/白/透明棋盘格）。 */
+    private const val KEY_PREVIEW_BG = "preview_background"
+
     /** 是否开启「启动时检测更新」。默认关——App 的定位是本地工具，不联网。 */
     // 键名带 _v2：旧版本存过 false，换键才能让新默认值（开）对老用户生效
     private const val KEY_CHECK_UPDATE = "check_update_on_start_v2"
@@ -111,6 +114,16 @@ object AppPrefs {
 
     fun setOutputFormat(context: Context, format: OutputFormat) {
         prefs(context).edit().putString(KEY_OUTPUT_FORMAT, format.name).apply()
+    }
+
+    /** @return 上次选的 HTML 文本预览背景，默认深黑。 */
+    fun previewBackground(context: Context): PreviewBackground {
+        val stored = prefs(context).getString(KEY_PREVIEW_BG, null)
+        return PreviewBackground.fromStored(stored)
+    }
+
+    fun setPreviewBackground(context: Context, background: PreviewBackground) {
+        prefs(context).edit().putString(KEY_PREVIEW_BG, background.name).apply()
     }
 
     /** @return 是否在启动时检测更新，默认关闭。 */
