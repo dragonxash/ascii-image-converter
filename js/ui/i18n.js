@@ -14,7 +14,9 @@ const ZH = {
   dropHint:'拖入图片，或点「打开图片」开始', exportImage:'导出图片',
   openImage:'打开图片', importText:'导入文字 / ASP', dragImageHere:'拖入图片或点击选择',
   columns:'列', zoom:'放大倍数', saved:'已保存', exported:'已导出',
-  close:'关闭', cancel:'取消', confirm:'确定', reset:'重置', longPressEdit:'长按编辑'
+  close:'关闭', cancel:'取消', confirm:'确定', reset:'重置', longPressEdit:'长按编辑',
+  ptLoading:'准备中…', ptFit:'适应窗口', ptTip:'Ctrl + 滚轮缩放 · 普通滚轮滚动 · 拖动可选中复制文字',
+  ptLoaded:'行已加载', ptRendering:'渲染中'
 };
 const EN = {
   styleSettings:'Style Settings', presetStyle:'Preset Style', presetHint:'(click to select, long-press to edit)',
@@ -31,7 +33,9 @@ const EN = {
   dropHint:'Drop an image here, or click "Open Image"', exportImage:'Export Image',
   openImage:'Open Image', importText:'Import Text / ASP', dragImageHere:'Drop an image or click to select',
   columns:'cols', zoom:'Zoom', saved:'Saved', exported:'Exported',
-  close:'Close', cancel:'Cancel', confirm:'OK', reset:'Reset', longPressEdit:'Long-press to edit'
+  close:'Close', cancel:'Cancel', confirm:'OK', reset:'Reset', longPressEdit:'Long-press to edit',
+  ptLoading:'Preparing…', ptFit:'Fit window', ptTip:'Ctrl + wheel to zoom · wheel to scroll · drag to select & copy',
+  ptLoaded:'lines loaded', ptRendering:'Rendering'
 };
 const JA = {
   styleSettings:'スタイル設定', presetStyle:'プリセット', presetHint:'（タップで選択、長押しで編集）',
@@ -48,7 +52,9 @@ const JA = {
   dropHint:'画像をドロップ、または「画像を開く」をクリック', exportImage:'画像を書き出す',
   openImage:'画像を開く', importText:'テキスト / ASP を読み込む', dragImageHere:'画像をドロップまたはクリック',
   columns:'列', zoom:'ズーム', saved:'保存しました', exported:'書き出しました',
-  close:'閉じる', cancel:'キャンセル', confirm:'OK', reset:'リセット', longPressEdit:'長押しで編集'
+  close:'閉じる', cancel:'キャンセル', confirm:'OK', reset:'リセット', longPressEdit:'長押しで編集',
+  ptLoading:'準備中…', ptFit:'ウィンドウに合わせる', ptTip:'Ctrl + ホイールで拡大縮小 · ホイールでスクロール · ドラッグで選択・コピー',
+  ptLoaded:'行読み込み済み', ptRendering:'描画中'
 };
 const DICTS = { zh:ZH, en:EN, ja:JA };
 let current='zh';

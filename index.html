@@ -159,9 +159,19 @@
 
       <div class="preview-stage text-stage" id="textStage" style="display:none">
         <div class="virtual-scroll" id="virtualScroll">
-          <div class="vs-spacer" id="vsSpacer"></div>
-          <div class="vs-content" id="vsContent"></div>
+          <div class="pt-sizer" id="ptSizer">
+            <div class="pt-content" id="ptContent"></div>
+          </div>
         </div>
+        <div class="pt-hud" id="ptHud">
+          <span class="pt-progress" id="ptProgress" data-i18n="ptLoading">准备中…</span>
+          <span class="pt-hud-sep"></span>
+          <button class="icon-btn" id="ptZoomOut" title="缩小">−</button>
+          <span class="zoom-label" id="ptZoomLabel">100%</span>
+          <button class="icon-btn" id="ptZoomIn" title="放大">+</button>
+          <button class="btn pt-fit" id="ptZoomFit" data-i18n="ptFit">适应窗口</button>
+        </div>
+        <div class="pt-tip" id="ptTip" data-i18n="ptTip">Ctrl + 滚轮缩放 · 普通滚轮滚动 · 拖动可选中复制文字</div>
       </div>
 
       <div class="export-bar">
