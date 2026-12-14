@@ -23,6 +23,7 @@ import com.dragonxash.asciiconverter.core.AsciiArtExporter
 import com.dragonxash.asciiconverter.core.AsciiArtOptions
 import com.dragonxash.asciiconverter.core.AsciiArtResult
 import com.dragonxash.asciiconverter.core.Diagnostics
+import com.dragonxash.asciiconverter.core.MediaReadPermission
 import com.dragonxash.asciiconverter.core.PictureDecoder
 import com.dragonxash.asciiconverter.core.SourceCache
 import com.dragonxash.asciiconverter.core.ThumbnailLoader
@@ -59,6 +60,25 @@ class BatchActivity : BaseActivity() {
         if (uris.isNotEmpty()) {
             addItems(uris)
         }
+    }
+
+    /** 选图前申请读媒体权限，让 MediaStore id 兜底可用；授予与否都照常打开相册。 */
+    private var pendingMediaReadAction: (() -> Unit)? = null
+    private val mediaReadLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val action = pendingMediaReadAction
+        pendingMediaReadAction = null
+        action?.invoke()
+    }
+
+    private fun openGalleryWithMediaRead(open: () -> Unit) {
+        if (MediaReadPermission.isGranted(this)) {
+            open()
+            return
+        }
+        pendingMediaReadAction = open
+        mediaReadLauncher.launch(MediaReadPermission.permissions())
     }
 
     /**
@@ -172,13 +192,15 @@ class BatchActivity : BaseActivity() {
 
     /** 相册这条路在部分机型上会抛 ActivityNotFoundException，兜住别让界面挂了。 */
     private fun launchGalleryPick() {
-        runCatching {
-            pickLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-        }.onFailure {
-            Diagnostics.record(applicationContext, it, "批量选图（相册）")
-            toast(getString(R.string.toast_source_failed, it.message ?: it.javaClass.simpleName))
+        openGalleryWithMediaRead {
+            runCatching {
+                pickLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }.onFailure {
+                Diagnostics.record(applicationContext, it, "批量选图（相册）")
+                toast(getString(R.string.toast_source_failed, it.message ?: it.javaClass.simpleName))
+            }
         }
     }
 

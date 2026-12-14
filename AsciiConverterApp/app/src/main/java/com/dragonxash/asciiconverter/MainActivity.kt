@@ -58,6 +58,7 @@ import com.dragonxash.asciiconverter.core.AsciiArtOptions
 import com.dragonxash.asciiconverter.core.AsciiArtResult
 import com.dragonxash.asciiconverter.core.ContentStreams
 import com.dragonxash.asciiconverter.core.Diagnostics
+import com.dragonxash.asciiconverter.core.MediaReadPermission
 import com.dragonxash.asciiconverter.core.DitherFamily
 import com.dragonxash.asciiconverter.core.DitherMode
 import com.dragonxash.asciiconverter.core.HtmlPreview
@@ -257,6 +258,32 @@ class MainActivity : BaseActivity() {
         if (uri != null) {
             loadImage(uri, null)
         }
+    }
+
+    /**
+     * 选图前申请读媒体权限，让 ContentStreams 的 MediaStore 兜底真正可用。
+     *
+     * Photo Picker 免权限，绝大多数图用不到它；但部分机型/云端图上 picker 那条 Uri
+     * 读成 ENOENT，只能靠 MediaStore id 兜底，而那条路必须有读权限。
+     * 这里无论授予与否都照常打开 picker——权限只是加成，不能堵死原本能用的相册通道。
+     */
+    private var pendingMediaReadAction: (() -> Unit)? = null
+    private val mediaReadLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val action = pendingMediaReadAction
+        pendingMediaReadAction = null
+        action?.invoke()
+    }
+
+    /** 打开系统相册前先要读媒体权限；已授权则直接打开，不重复弹框。 */
+    private fun openGalleryWithMediaRead(open: () -> Unit) {
+        if (MediaReadPermission.isGranted(this)) {
+            open()
+            return
+        }
+        pendingMediaReadAction = open
+        mediaReadLauncher.launch(MediaReadPermission.permissions())
     }
 
     /**
@@ -740,7 +767,7 @@ class MainActivity : BaseActivity() {
                 )
             ) { _, which ->
                 when (which) {
-                    0 -> pickImageLauncher.launch(imageOnlyRequest())
+                    0 -> openGalleryWithMediaRead { pickImageLauncher.launch(imageOnlyRequest()) }
                     else -> pickFileLauncher.launch(arrayOf("image/*"))
                 }
             }

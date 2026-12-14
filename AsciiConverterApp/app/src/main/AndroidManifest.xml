@@ -7,6 +7,19 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!--
+      相册选图的 MediaStore 兜底读取。
+      Photo Picker（PickVisualMedia）本身免权限，但某些机型/某些图（云端占位、
+      synthetic 路径）picker 那条 Uri 会读成 ENOENT，此时只能靠 MediaStore id 那条路，
+      而那条路必须有读媒体权限。Android 14 起"选择照片"授予的是部分访问权，
+      所以三个权限都要声明，运行时按需申请。
+    -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
     <!-- 仅用于「检测更新」时请求 GitHub Releases，默认关闭，是 App 唯一的联网点。 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
