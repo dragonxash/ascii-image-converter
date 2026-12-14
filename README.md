@@ -552,6 +552,7 @@ App 的图片处理全程本地完成、不上传任何图片；「检测更新�
   - **WebView 壳只建一次 + 增量注入**：HTML/CSS/viewer JS 静态壳在启动时 `loadDataWithBaseURL` 一次；数据用 `evaluateJavascript(__setData)` 注入，配 `WebViewClient.onPageFinished` 屏障 + `pendingHtmlBg/Data` 暂存解决加载竞态。**切背景在文本模式下只注入一条 CSS**（颜色来自已生成 grid、与背景无关），不再重转、不再重建 DOM。
   - 编译期发现并修复一个回归 bug：重构时漏写 `#content` 的 `font-size` 赋值，导致行文字退回默认 16px 而测宽探针按 domFont 计算 → 图被撑扁；修复后真实字号与探针严格一致，真机确认比例恢复正常。
   - 验证：Chrome CDP 逐 span 比对颜色、RLE/raw 双路径、背景切换 DOM 不变、放大后虚拟滚动（700 行→13 行）全部通过；已真机装机确认比例正常。
+- **网页端文本预览改真·虚拟滚动**（`js/ui/textpreview.js`）：原来是把所有行的 span 分片一次性建完、常驻 DOM（大图放大后几十万节点）；现改为只建视口内行（+ 上下各 6 行缓冲），滚动 / 缩放时增量增删行节点，`sizer` 撑开完整滚动范围、`content` 继续用 `transform:scale` 缩放，行按逻辑坐标绝对定位保证 1:1 比例。1200×700 大网格首屏只建 81 行（原需 700 行），放大 4× 后收敛到 32 行；实测比例、颜色、滚动窗口更新全部通过。可选中复制、同色 span 合并、Ctrl+滚轮缩放均保留。
 
 ### 1.6.11（versionCode 28）
 
