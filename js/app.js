@@ -9,7 +9,7 @@ import { convert, importText, maxUsefulColumns } from './core/converter.js';
 import { TEXT_FORMATS, encodeAnsi, decodeAnsi, styleResolve, styleEmbed, detectFormat } from './core/ansitext.js';
 import { encodeAsp, decodeAsp } from './core/asp.js';
 import { encodeGif, canvasFrame } from './core/gifencoder.js';
-import { canvasToBytes, saveBlob, loadImageCanvas, toast } from './utils.js';
+import { canvasToBytes, saveBlob, loadImageCanvas, toast, storeGet, storeSet } from './utils.js';
 import { setLang, getLang, t, applyI18n } from './ui/i18n.js';
 import { askNumber, askPresetParams, editPalette } from './ui/dialogs.js';
 import { openDisguiseDialog } from './ui/disguise.js';
@@ -30,7 +30,7 @@ const S = {
   textFormat: 'TrueColor', // 文本着色模式
   outputFormat: 'PNG',
   previewBg: 'PureBlack',
-  zoom: 1,
+  zoom: clamp(parseFloat(storeGet('preview_zoom','1'))||1, 0.1, 16),
   activeTab: 'image',
   quickWidths: [0, 320, 120], // slot0=原始大小(动态)
   presetOverrides: {},     // { presetName: {cols, fill} }
@@ -224,6 +224,7 @@ function applyZoom(){
 }
 function setZoom(z){
   S.zoom=clamp(z,0.1,16);
+  storeSet('preview_zoom', S.zoom);
   applyZoom();
 }
 
@@ -480,5 +481,6 @@ function init(){
   bindEvents();
   applyPresetByName('Terminal');
   applyBg();
+  applyZoom();  // 让 zoomLabel 反映记住的倍数（换图后 renderImage 也会再应用一次）
 }
 init();
