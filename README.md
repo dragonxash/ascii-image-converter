@@ -7,7 +7,7 @@
 
 `Converts photos to ASCII art and back — Android, Windows and Web, fully local.`
 
-[![Release](https://img.shields.io/badge/release-v1.6.9-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.10-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
 [![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows%20%7C%20Web-purple)]()
@@ -17,7 +17,7 @@
 | 项 | 安卓版 | Windows 桌面版 | 网页版 |
 | --- | --- | --- | --- |
 | 工程目录 | `AsciiConverterApp/` | `AsciiConverterDesktop/` | `AsciiConverterWeb/` |
-| 版本 | **1.6.9**（versionCode 26） | 1.0.0 | 1.0.0（对齐 1.6.9 功能） |
+| 版本 | **1.6.10**（versionCode 27） | 1.0.0 | 1.0.0（对齐 1.6.9 功能） |
 | 系统要求 | Android 8.0（API 26）+ | Windows 10 / 11 x64 | 任意现代浏览器（Chrome / Edge / Safari） |
 | 界面语言 | 简中 / EN / 日本語 / 跟随系统 | 简中 / EN / 日本語 | 简中 / EN / 日本語 |
 | 体积 | release 约 1.66 MB | 约 220 MB（含 runtime） | 纯静态，无安装包 |
@@ -39,7 +39,7 @@
 
 ### 装到手机
 
-到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.9.apk`**）直接装。
+到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.10.apk`**）直接装。
 Release 附件用 ASCII 文件名只是为了下载链接稳定。
 
 > 提示「未知来源应用被禁止」时，去系统设置给对应的文件管理器/浏览器开一下
@@ -168,10 +168,7 @@ flowchart LR
 
 ### 权限最小化的设计
 
-release 包声明 1 条 `INTERNET`（1.6.2 起为「检测更新」新增，**默认关闭**）和两条
-`maxSdkVersion=28` 的存储权限。**Android 10+ 上等于只有 INTERNET 这一条**；
-关闭「检测更新」时它不会产生任何实际网络请求。
-图片处理的整条链路都建立在「无需权限的系统 API」上：
+图片处理的正常路径**不需要任何存储权限**，全建立在「用户选中即授权」的系统 API 上：
 
 | 场景 | 用的 API | 为什么不需要权限 |
 | --- | --- | --- |
@@ -180,6 +177,19 @@ release 包声明 1 条 `INTERNET`（1.6.2 起为「检测更新」新增，**�
 | 拍照 | `ACTION_IMAGE_CAPTURE` + FileProvider + **显式 `grantUriPermission`** | 写文件的是系统相机 App，我们只拿 Uri |
 | 存图到相册 | `MediaStore` insert | API 29+ 分区存储下插入自己的媒体不需要权限 |
 | 检测更新（1.6.2+） | `HttpURLConnection` 访问 GitHub Releases API | 唯一的联网点，菜单开关默认关闭；开启后启动时查一次 |
+
+**1.6.10 起新增读媒体权限，作为「照片选择器返回的 Uri 读不出来」时的兜底**：
+少数机型（如一加 13 / ColorOS）上 picker 返回的 `content://media/picker/...` 临时文件会
+`ENOENT`，此时改走 `MediaStore` 查询URI，就需要读权限。三类权限按系统版本分级申请：
+
+| 权限 | 生效系统 | 说明 |
+| --- | --- | --- |
+| `READ_MEDIA_IMAGES` | Android 13+（API 33） | 读取图片 |
+| `READ_MEDIA_VISUAL_USER_SELECTED` | Android 14+（API 34） | 「选中的照片」部分授权，够用即可 |
+| `READ_EXTERNAL_STORAGE`（`maxSdkVersion=32`） | Android 12 及以下 | 老系统读权限 |
+
+这些权限**只在兜底路径真正触发时才会弹窗申请**，正常选图不受影响。`INTERNET` 权限依旧
+默认关闭（只服务「检测更新」），关闭时不产生任何网络请求。
 
 **拍照那条是 1.4.5 最贵的一课**：`grantUriPermissions="true"` 只是「**允许**授权」，
 ≠「已授权」。androidx 的 `ActivityResultContracts.TakePicture()` 的 `createIntent`
@@ -309,6 +319,7 @@ bash tools/verify-mirage/run_verify.sh
 | 亮度往返 | 92 字符全量转换 | 最大偏差 1 级，平均 0.196 级 |
 | release 包内容 | ZIP 条目级比对（781 条 CRC/尺寸/时间戳） | 与交付包**全部一致** |
 | 签名 | `apksigner verify --print-certs` | v2 方案通过，RSA 2048，证书 SHA-256 `37c4513…` |
+| **1.6.10 相册选图** | **真机实测**（用户实机） | **选图链路读图正常，修复闭环**——这是本项目首个真机验证项 |
 | 体积 | 与上一版对比 | release 1.62 MB（原 App 43 MB；1.5.0 比 1.4.5 多 13.5 KB 正是日文资源，1.6.0 再多 2.5 KB，1.6.1 只多 300 B，1.6.3 比 1.6.1 多约 17 KB——14 种抖动算法 + Mod 系统） |
 
 ### 一个容易误判的点：重建包的哈希和交付包不一样
@@ -479,6 +490,7 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.10** | **修相册选图读不出来**：photo picker 返回的 Uri 在少数机型上 `ENOENT`，补读媒体权限激活 MediaStore 兜底；选图链路闭环 |
 | **1.6.9**（含 PC 版） | **文本导入自动识别风格**（TXT/ASP 埋风格标记，导入自动切纯字符/16色/真彩）；**文本预览改 HTML 虚拟滚动**（可选中复制、10 万字符流畅、字号自适应看全图）；**全局预览背景四选一**（报纸白底其余黑底）；**最大缩放 16×**。同期新增 **Windows 桌面版**（Compose Desktop，功能对齐 + 手机端同款深色 UI） |
 | **1.6.7** | **修「字符宽度拉大就变扁 / 拉太高直接崩」**：超预算时列与行**等比缩小**（原来只砍行数，纵向比例塌掉 76%）；`coerceIn` 空区间崩溃修掉；「原始大小」按钮改为自动取**最大可用列数** |
 | **1.6.6** | **输出格式加 GIF**（手写 GIF89a 编码器）；**伪装面板新增「幻影坦克」**（一张静态 PNG 藏两图，QQ 不转码），原来的双帧动画 WebP 保留可切换 |
@@ -529,6 +541,15 @@ App 的图片处理全程本地完成、不上传任何图片；「检测更新�
 ---
 
 ## 九、更新日志
+
+### 1.6.10（versionCode 27）
+
+- **修相册选图在少数机型上读不出来**：photo picker 返回的 `content://media/picker/...` Uri
+  临时文件通道在一加 13（ColorOS / Android 15）等机型上 `ENOENT`，原先的 `MediaStore` 兜底
+  因缺读权限抛 `SecurityException` 而失效；1.6.10 按系统版本分级申请
+  `READ_MEDIA_IMAGES` / `READ_MEDIA_VISUAL_USER_SELECTED` / `READ_EXTERNAL_STORAGE(maxSdkVersion=32)`，
+  仅在兜底路径触发时弹窗，正常选图不受影响
+- 已在真机验证：手机选图链路闭环
 
 ### 桌面版 1.0.0（对齐安卓 1.6.9）
 
