@@ -40,6 +40,28 @@ class ZoomPaneLayout @JvmOverloads constructor(
     /** 倍数变了就回调一次，外面用它显示 / 隐藏「复位」角标。 */
     var onScaleChanged: ((Float) -> Unit)? = null
 
+    /**
+     * 恢复记住的倍数（换图 / 重启后调用），只设 scale、平移归零。
+     *
+     * 与 [resetZoom] 的区别：那个固定回 1×，这个回到用户上次的倍数。
+     * 内容和上次可能不一样大，所以 offset 一律从左上角重新开始，
+     * 再由 [clampOffsets] 按新内容尺寸夹到合法范围。
+     */
+    fun restoreZoom(saved: Float) {
+        scroller.forceFinished(true)
+        removeCallbacks(flingStep)
+        val target = saved.coerceIn(MIN_SCALE, MAX_SCALE)
+        if (scale == target && offsetX == 0f && offsetY == 0f) {
+            return
+        }
+        scale = target
+        offsetX = 0f
+        offsetY = 0f
+        clampOffsets()
+        applyTransform()
+        onScaleChanged?.invoke(scale)
+    }
+
     /** 内容左上角相对视口左上角的偏移（px，永远 <= 0）。 */
     private var offsetX = 0f
     private var offsetY = 0f

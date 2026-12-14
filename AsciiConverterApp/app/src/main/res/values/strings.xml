@@ -35,6 +35,8 @@
     <string name="text_output_title">文字结果</string>
     <string name="text_output_info">网格 %1$d×%2$d · %3$d 字符</string>
     <string name="text_output_truncated">预览已截断，复制/保存的是完整文本</string>
+    <string name="text_zoom_label">文字缩放</string>
+    <string name="text_zoom_hint">按住文字可拖动选中复制</string>
     <string name="text_save_txt">存为 TXT</string>
     <string name="text_share">分享 TXT</string>
     <string name="text_share_asp">分享 asp</string>

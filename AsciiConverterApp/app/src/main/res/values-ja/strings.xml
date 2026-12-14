@@ -35,6 +35,8 @@
     <string name="text_output_title">テキスト結果</string>
     <string name="text_output_info">グリッド %1$d×%2$d · %3$d 文字</string>
     <string name="text_output_truncated">プレビューは省略しています。コピー／保存されるのは全文です</string>
+    <string name="text_zoom_label">文字ズーム</string>
+    <string name="text_zoom_hint">文字を長押しすると選択してコピーできます</string>
     <string name="text_save_txt">TXT として保存</string>
     <string name="text_share">TXT を共有</string>
     <string name="text_share_asp">asp を共有</string>

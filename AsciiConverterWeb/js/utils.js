@@ -46,3 +46,14 @@ export async function canvasToBytes(canvas, mime, quality=0.92){
 }
 
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/** 本地偏好读写：隐私模式 / file:// 下 localStorage 可能不可用，静默降级。 */
+export function storeGet(key, fallback){
+  try{
+    const v=localStorage.getItem(key);
+    return v===null ? fallback : v;
+  }catch(_){ return fallback; }
+}
+export function storeSet(key, value){
+  try{ localStorage.setItem(key, String(value)); }catch(_){}
+}

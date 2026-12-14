@@ -34,6 +34,9 @@ object AppPrefs {
     private const val KEY_QUICK_WIDTH_1 = "quick_width_1"
     private const val KEY_QUICK_WIDTH_2 = "quick_width_2"
 
+    /** 预览缩放倍数。记住用户主动放大的倍数，下次进来/换图直接恢复。 */
+    private const val KEY_PREVIEW_ZOOM = "preview_zoom"
+
     /** 常用宽度的出厂值：一个是终端风的 120，一个是 PC-98 风格的 320。 */
     const val DEFAULT_QUICK_WIDTH_1 = 120
     const val DEFAULT_QUICK_WIDTH_2 = 320
@@ -89,6 +92,20 @@ object AppPrefs {
                 AsciiArtConverter.MAX_CHAR_LINE_WIDTH
             )
         ).apply()
+    }
+
+    /**
+     * @return 记住的预览缩放倍数（1..16），默认 1×。
+     *   范围与视图层 ZoomPaneLayout 的 MIN/MAX_SCALE 一致——那边是 UI 常量，
+     *   这里不直接引用它（core 层不能依赖 UI 类），用同值夹紧即可。
+     */
+    fun previewZoom(context: Context): Float {
+        val stored = prefs(context).getFloat(KEY_PREVIEW_ZOOM, 1f)
+        return if (stored.isFinite()) stored.coerceIn(1f, 16f) else 1f
+    }
+
+    fun setPreviewZoom(context: Context, zoom: Float) {
+        prefs(context).edit().putFloat(KEY_PREVIEW_ZOOM, zoom.coerceIn(1f, 16f)).apply()
     }
 
     /** @return 上次选的文本输出格式，默认纯字符。 */

@@ -721,8 +721,12 @@ class MainActivity : BaseActivity() {
             ContextCompat.getColor(this, R.color.bg_deep)
         )
 
-        // 预览区双指缩放：放大后才显示倍数角标，点角标回 1×
-        binding.previewPane.onScaleChanged = { updateZoomChip(it) }
+        // 预览区双指缩放：放大后才显示倍数角标，点角标回 1×。
+        // 每次缩放都记住倍数（复位时写入 1×，等于清除记忆）。
+        binding.previewPane.onScaleChanged = {
+            updateZoomChip(it)
+            AppPrefs.setPreviewZoom(this, it)
+        }
         binding.zoomResetTv.clicks { binding.previewPane.resetZoom() }
     }
 
@@ -745,14 +749,15 @@ class MainActivity : BaseActivity() {
     }
 
     /**
-     * 换了一批内容（换图、换导入的文字）就回到 1×。
+     * 换了一批内容（换图、换导入的文字）后恢复上次记住的倍数，不再强制回 1×。
      *
-     * 调样式（拖滑杆、切开关）**不**复位——用户往往是先放大看清细节、再微调参数，
-     * 每调一次就被弹回原始大小会很难受。
+     * 调样式（拖滑杆、切开关）本来就不走这里，不会复位——用户往往是先放大看清细节、
+     * 再微调参数。想真正回到 1× 用复位角标，那会把 1× 写回记忆。
      */
     private fun resetPreviewZoom() {
-        binding.previewPane.resetZoom()
-        updateZoomChip(1f)
+        val remembered = AppPrefs.previewZoom(this)
+        binding.previewPane.restoreZoom(remembered)
+        updateZoomChip(remembered)
     }
 
     // endregion
@@ -1001,7 +1006,7 @@ class MainActivity : BaseActivity() {
         importedRawText = null
         sourceFile = null
         binding.emptyGroup.visibility = View.GONE
-        // 换图了，预览回到 1×，别让上一张的放大倍数跟过来
+        // 换图了，预览恢复上次记住的倍数（复位角标才回 1×）
         resetPreviewZoom()
 
         loadJob?.cancel()
@@ -1243,7 +1248,7 @@ class MainActivity : BaseActivity() {
         // 导入的目的就是看图，别停在文本预览模式
         textMode = false
         binding.emptyGroup.visibility = View.GONE
-        // 换了内容，预览回到 1×
+        // 换了内容，预览恢复上次记住的倍数
         resetPreviewZoom()
         scheduleImportRender(0L)
         return mark
@@ -1989,14 +1994,34 @@ class MainActivity : BaseActivity() {
         }
         val sheetBinding = DialogTextOutputBinding.inflate(layoutInflater)
 
-        // 文本预览的字号跟主界面一样，按列数缩到刚好铺满
-        sheetBinding.textOutputTv.setTextSize(
-            TypedValue.COMPLEX_UNIT_PX,
-            previewTextSizePx(
-                converted.columns,
-                sheetBinding.textOutputTv.paddingLeft + sheetBinding.textOutputTv.paddingRight
-            )
+        // 文本预览的字号跟主界面一样，按列数缩到刚好铺满，作为 1× 基准
+        val baseTextSizePx = previewTextSizePx(
+            converted.columns,
+            sheetBinding.textOutputTv.paddingLeft + sheetBinding.textOutputTv.paddingRight
         )
+        // 弹窗内的字号倍数：每次打开从 1× 开始，只在本次弹窗生命周期内有效
+        var textZoom = 1f
+        fun applyTextZoom() {
+            sheetBinding.textOutputTv.setTextSize(
+                TypedValue.COMPLEX_UNIT_PX,
+                (baseTextSizePx * textZoom).coerceAtLeast(1f)
+            )
+            sheetBinding.textZoomValueTv.text = "${Math.round(textZoom * 100)}%"
+        }
+        applyTextZoom()
+
+        sheetBinding.textZoomInBtn.clicks {
+            textZoom = (textZoom * 1.25f).coerceAtMost(8f)
+            applyTextZoom()
+        }
+        sheetBinding.textZoomOutBtn.clicks {
+            textZoom = (textZoom / 1.25f).coerceAtLeast(0.25f)
+            applyTextZoom()
+        }
+        sheetBinding.textZoomResetBtn.clicks {
+            textZoom = 1f
+            applyTextZoom()
+        }
 
         buildFormatChips(sheetBinding)
         refreshTextOutput(sheetBinding)

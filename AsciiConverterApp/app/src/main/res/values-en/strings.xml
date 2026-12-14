@@ -35,6 +35,8 @@
     <string name="text_output_title">Text result</string>
     <string name="text_output_info">Grid %1$d×%2$d · %3$d chars</string>
     <string name="text_output_truncated">preview truncated; copy/save gets the full text</string>
+    <string name="text_zoom_label">Text zoom</string>
+    <string name="text_zoom_hint">Touch and hold text to select and copy</string>
     <string name="text_format_label">Text format</string>
     <string name="text_format_plain">Plain</string>
     <string name="text_format_16">16 colors</string>

@@ -7,7 +7,7 @@
 
 `Converts photos to ASCII art and back — Android, Windows and Web, fully local.`
 
-[![Release](https://img.shields.io/badge/release-v1.6.10-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.11-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
 [![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows%20%7C%20Web-purple)]()
@@ -17,7 +17,7 @@
 | 项 | 安卓版 | Windows 桌面版 | 网页版 |
 | --- | --- | --- | --- |
 | 工程目录 | `AsciiConverterApp/` | `AsciiConverterDesktop/` | `AsciiConverterWeb/` |
-| 版本 | **1.6.10**（versionCode 27） | 1.0.0 | 1.0.0（对齐 1.6.9 功能） |
+| 版本 | **1.6.11**（versionCode 28） | 1.0.0 | 1.0.0（对齐 1.6.11 功能） |
 | 系统要求 | Android 8.0（API 26）+ | Windows 10 / 11 x64 | 任意现代浏览器（Chrome / Edge / Safari） |
 | 界面语言 | 简中 / EN / 日本語 / 跟随系统 | 简中 / EN / 日本語 | 简中 / EN / 日本語 |
 | 体积 | release 约 1.66 MB | 约 220 MB（含 runtime） | 纯静态，无安装包 |
@@ -33,13 +33,15 @@
 打开 <https://dragonxash.github.io/ascii-image-converter/> 即可，**无需安装**，iOS / 安卓 / Windows / macOS 的浏览器都能用，
 转换全程在浏览器本地完成、图片不上传。功能与桌面端基本一致（7 预设、伪装图片、批量、文本导入识别、TXT/ASP/图片导出等）。
 
-> 想离线用，也可以把 `AsciiConverterWeb/` 整个目录下载下来，用任意静态服务器打开
+> **1.6.11 起是 PWA**：手机浏览器菜单里选「添加到主屏幕」/「安装应用」，就能像原生 App 一样从桌面图标打开、离线使用
+> （Service Worker 会缓存全部静态资源）。桌面 Chrome/Edge 地址栏右侧也会出现安装图标。
+> 想彻底离线部署，也可以把 `AsciiConverterWeb/` 整个目录下载下来，用任意静态服务器打开
 > （ES module 需要 http 协议，直接双击 `file://` 打开会被浏览器拦截）。目录里的 `selftest.html`
 > 是内置自测页，可验证各算法在浏览器里是否正常。
 
 ### 装到手机
 
-到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.10.apk`**）直接装。
+到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.11.apk`**）直接装。
 Release 附件用 ASCII 文件名只是为了下载链接稳定。
 
 > 提示「未知来源应用被禁止」时，去系统设置给对应的文件管理器/浏览器开一下
@@ -373,11 +375,10 @@ bash tools/verify-mirage/run_verify.sh
 - **1.6.0 的 BMP 输出在真机上已验过一次**（一加 8 Pro / Android 16：系统相册能打开、显示完整字符画），
   但其它品牌看图 App 的兼容性、以及 JPG 画质观感（质量 95）仍只能上手看。
 
-**待办**
+**原待办，均已在 1.6.11 解决**
 
-- 「文字结果」面板（固定 240dp 高的小框）**只能滚不能缩放**——它是
-  `ScrollView` + `HorizontalScrollView`，要加缩放得单配一套「文字不换行」的测量规则。
-- 缩放倍数记忆——现在换图固定回 1×。
+- ~~「文字结果」面板只能滚不能缩放~~ → 1.6.11 给该面板加了 −/+/复位 字号缩放（1× 是"刚好铺满"的自动字号，0.25×–8× 步进），不动测量规则、保持可选中复制。
+- ~~缩放倍数记忆——换图固定回 1×~~ → 1.6.11 三端都记住缩放倍数：换图/重启恢复上次倍数，点复位角标才回 1×。
 
 ---
 
@@ -490,6 +491,7 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.11** | **三端缩放记忆 + 网页版 PWA + 文字结果面板缩放**：换图/重启保持上次缩放倍数（复位才回 1×）；网页可装到主屏离线用；文字结果弹窗可缩放字号 |
 | **1.6.10** | **修相册选图读不出来**：photo picker 返回的 Uri 在少数机型上 `ENOENT`，补读媒体权限激活 MediaStore 兜底；选图链路闭环 |
 | **1.6.9**（含 PC 版） | **文本导入自动识别风格**（TXT/ASP 埋风格标记，导入自动切纯字符/16色/真彩）；**文本预览改 HTML 虚拟滚动**（可选中复制、10 万字符流畅、字号自适应看全图）；**全局预览背景四选一**（报纸白底其余黑底）；**最大缩放 16×**。同期新增 **Windows 桌面版**（Compose Desktop，功能对齐 + 手机端同款深色 UI） |
 | **1.6.7** | **修「字符宽度拉大就变扁 / 拉太高直接崩」**：超预算时列与行**等比缩小**（原来只砍行数，纵向比例塌掉 76%）；`coerceIn` 空区间崩溃修掉；「原始大小」按钮改为自动取**最大可用列数** |
@@ -541,6 +543,12 @@ App 的图片处理全程本地完成、不上传任何图片；「检测更新�
 ---
 
 ## 九、更新日志
+
+### 1.6.11（versionCode 28）
+
+- **三端缩放倍数记忆**：换图 / 重启后不再固定回 1×，直接恢复上次放大的倍数；想回到 1× 点复位角标（会把 1× 写回记忆）。三端一致：Android `AppPrefs`、Desktop `DesktopPrefs`（java.util.prefs）、Web `localStorage`（隐私模式静默降级）。
+- **文字结果弹窗加字号缩放**：以"刚好铺满"的自动字号为 1×，−/+ 按 1.25 倍步进（0.25×–8×），⟲ 复位；只改 TextView 字号，保持可选中复制，无需重排测量规则（原待办）。
+- **网页版 PWA 化**：新增 `manifest.json` + Service Worker + 点阵 A 图标（与 App 启动图标同款视觉），可"添加到主屏幕"、离线打开；SW 预缓存 23 项静态资源，导航 network-first、静态资源 stale-while-revalidate，部署在 `/ascii-image-converter/` 子路径下用相对 scope。CDP 实测：SW active、离线重开保留 7 预设。
 
 ### 1.6.10（versionCode 27）
 

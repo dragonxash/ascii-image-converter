@@ -53,7 +53,7 @@ class AppState(private val scope: CoroutineScope) {
     var previewTextMode by mutableStateOf(false)   // false=图片预览, true=文本预览
     var textColorMode by mutableStateOf(TextPreviewColor.TrueColor)
     var previewBackground by mutableStateOf(PreviewBackground.default)
-    var zoom by mutableStateOf(1f)
+    var zoom by mutableStateOf(DesktopPrefs.previewZoom())
     var status by mutableStateOf("就绪")
     var busy by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -168,9 +168,21 @@ class AppState(private val scope: CoroutineScope) {
         requestConvert()
     }
 
-    fun zoomIn() { zoom = (zoom * 1.25f).coerceAtMost(16f) }
-    fun zoomOut() { zoom = (zoom / 1.25f).coerceAtLeast(0.25f) }
-    fun resetZoom() { zoom = 1f }
+    /** 缩放后记住倍数，重启 / 换图直接恢复；复位角标写回 1× 等于清除记忆。 */
+    fun zoomIn() { applyZoom((zoom * 1.25f).coerceAtMost(16f)) }
+    fun zoomOut() { applyZoom((zoom / 1.25f).coerceAtLeast(0.25f)) }
+    fun resetZoom() { applyZoom(1f) }
+
+    // 不叫 setZoom：zoom 是 var 属性，Kotlin 已生成同签名的 setter，会撞 JVM 签名
+    private fun applyZoom(value: Float) {
+        zoom = value
+        DesktopPrefs.setPreviewZoom(value)
+    }
+
+    /** 换了一批内容后恢复上次记住的倍数，不再强制回 1×。 */
+    private fun restoreZoom() {
+        zoom = DesktopPrefs.previewZoom()
+    }
 
     /** 防抖触发转换。图片源走 convert，文字源走 importText。 */
     fun requestConvert(delayMs: Long = 60L) {
@@ -229,7 +241,7 @@ class AppState(private val scope: CoroutineScope) {
         sourceFile = null
         sourceBitmap = null
         previewTextMode = false   // 导入的目的是看图
-        resetZoom()
+        restoreZoom()
         requestConvert(0L)
         return mark
     }
