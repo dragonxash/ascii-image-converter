@@ -7,7 +7,7 @@
 
 `Converts photos to ASCII art and back — Android, Windows and Web, fully local.`
 
-[![Release](https://img.shields.io/badge/release-v1.6.11-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.12-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
 [![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows%20%7C%20Web-purple)]()
@@ -17,7 +17,7 @@
 | 项 | 安卓版 | Windows 桌面版 | 网页版 |
 | --- | --- | --- | --- |
 | 工程目录 | `AsciiConverterApp/` | `AsciiConverterDesktop/` | `AsciiConverterWeb/` |
-| 版本 | **1.6.11**（versionCode 28） | 1.0.0 | 1.0.0（对齐 1.6.11 功能） |
+| 版本 | **1.6.12**（versionCode 29） | 1.0.0 | 1.0.0（对齐 1.6.11 功能） |
 | 系统要求 | Android 8.0（API 26）+ | Windows 10 / 11 x64 | 任意现代浏览器（Chrome / Edge / Safari） |
 | 界面语言 | 简中 / EN / 日本語 / 跟随系统 | 简中 / EN / 日本語 | 简中 / EN / 日本語 |
 | 体积 | release 约 1.66 MB | 约 220 MB（含 runtime） | 纯静态，无安装包 |
@@ -41,7 +41,7 @@
 
 ### 装到手机
 
-到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.11.apk`**）直接装。
+到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.12.apk`**）直接装。
 Release 附件用 ASCII 文件名只是为了下载链接稳定。
 
 > 提示「未知来源应用被禁止」时，去系统设置给对应的文件管理器/浏览器开一下
@@ -491,6 +491,7 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.12** | **HTML 文本预览加载提速**：颜色串 RLE 压缩（大图体积降 5–40×）、WebView 壳只建一次 + 数据增量注入，切背景不再重建文档；修字号回归导致的图变扁 |
 | **1.6.11** | **三端缩放记忆 + 网页版 PWA + 文字结果面板缩放**：换图/重启保持上次缩放倍数（复位才回 1×）；网页可装到主屏离线用；文字结果弹窗可缩放字号 |
 | **1.6.10** | **修相册选图读不出来**：photo picker 返回的 Uri 在少数机型上 `ENOENT`，补读媒体权限激活 MediaStore 兜底；选图链路闭环 |
 | **1.6.9**（含 PC 版） | **文本导入自动识别风格**（TXT/ASP 埋风格标记，导入自动切纯字符/16色/真彩）；**文本预览改 HTML 虚拟滚动**（可选中复制、10 万字符流畅、字号自适应看全图）；**全局预览背景四选一**（报纸白底其余黑底）；**最大缩放 16×**。同期新增 **Windows 桌面版**（Compose Desktop，功能对齐 + 手机端同款深色 UI） |
@@ -543,6 +544,14 @@ App 的图片处理全程本地完成、不上传任何图片；「检测更新�
 ---
 
 ## 九、更新日志
+
+### 1.6.12（versionCode 29）
+
+- **HTML 文本预览加载提速**（`HtmlPreview.kt` + `MainActivity.kt`）：
+  - **颜色串 RLE 压缩**：每行颜色从「每字符 6 位 hex」改为游程编码（连续同色合并为「色值+计数」，>4095 拆分多条）；异色回退 raw，保证最坏情况只多 1 字节、绝不膨胀。1200×700 大网格颜色数据 504 万→12.6 万字符（**40×**）。JS 侧按游程直接建 span，省掉旧版逐字符 substr 比较。
+  - **WebView 壳只建一次 + 增量注入**：HTML/CSS/viewer JS 静态壳在启动时 `loadDataWithBaseURL` 一次；数据用 `evaluateJavascript(__setData)` 注入，配 `WebViewClient.onPageFinished` 屏障 + `pendingHtmlBg/Data` 暂存解决加载竞态。**切背景在文本模式下只注入一条 CSS**（颜色来自已生成 grid、与背景无关），不再重转、不再重建 DOM。
+  - 编译期发现并修复一个回归 bug：重构时漏写 `#content` 的 `font-size` 赋值，导致行文字退回默认 16px 而测宽探针按 domFont 计算 → 图被撑扁；修复后真实字号与探针严格一致，真机确认比例恢复正常。
+  - 验证：Chrome CDP 逐 span 比对颜色、RLE/raw 双路径、背景切换 DOM 不变、放大后虚拟滚动（700 行→13 行）全部通过；已真机装机确认比例正常。
 
 ### 1.6.11（versionCode 28）
 

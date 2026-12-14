@@ -32,8 +32,8 @@ android {
         applicationId = "com.dragonxash.asciiconverter"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.6.11"
+        versionCode = 29
+        versionName = "1.6.12"
     }
 
     androidResources {

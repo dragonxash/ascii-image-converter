@@ -30,6 +30,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.GridLayout
@@ -171,6 +172,19 @@ class MainActivity : BaseActivity() {
     /** 预览背景的四个标签（图片预览 + HTML 文本预览共用）。 */
     private val previewBgChips = mutableMapOf<PreviewBackground, Chip>()
     private var previewBackground: PreviewBackground = PreviewBackground.default
+
+    // ---- HTML 文本预览：壳只加载一次，数据/背景走增量注入 ----
+    /** 静态 HTML 壳是否已经 loadData 且 onPageFinished 完成。 */
+    private var htmlShellReady = false
+
+    /** 壳加载完成前暂存的数据脚本；就绪后在 onPageFinished 里一次性注入。 */
+    private var pendingHtmlData: String? = null
+
+    /** 壳加载完成前暂存的背景脚本，原因同上。 */
+    private var pendingHtmlBg: String? = null
+
+    /** 已注入到 WebView 的背景 CSS，用于切背景时去重（同一背景不重复注入）。 */
+    private var appliedHtmlBgCss: String? = null
 
     /** 透明背景用的棋盘格 drawable，按需生成一次后复用。 */
     private var checkerboardDrawable: Drawable? = null
@@ -721,6 +735,22 @@ class MainActivity : BaseActivity() {
             ContextCompat.getColor(this, R.color.bg_deep)
         )
 
+        // HTML 壳（CSS+viewer JS）只在启动时 load 一次，之后数据/背景走 evaluateJavascript 增量注入。
+        // onPageFinished 是屏障：壳里的 window.__setData/__setBg 只有在文档就绪后才存在，
+        // 加载完成前到达的注入请求先暂存，就绪后按「背景→数据」顺序补发。
+        binding.asciiHtmlWv.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                htmlShellReady = true
+                pendingHtmlBg?.let { view?.evaluateJavascript(it, null) }
+                pendingHtmlBg = null
+                pendingHtmlData?.let { view?.evaluateJavascript(it, null) }
+                pendingHtmlData = null
+            }
+        }
+        binding.asciiHtmlWv.loadDataWithBaseURL(
+            null, HtmlPreview.shellHtml(), "text/html", "UTF-8", null
+        )
+
         // 预览区双指缩放：放大后才显示倍数角标，点角标回 1×。
         // 每次缩放都记住倍数（复位时写入 1×，等于清除记忆）。
         binding.previewPane.onScaleChanged = {
@@ -1129,17 +1159,16 @@ class MainActivity : BaseActivity() {
             binding.previewPane.visibility = View.GONE
             binding.asciiHtmlWv.visibility = View.VISIBLE
             binding.zoomResetTv.visibility = View.GONE
-            val html = HtmlPreview.toHtml(
+            // 壳已常驻，只注入数据（RLE 压缩后的行/色字符串）+ 背景，不再重建文档。
+            val script = HtmlPreview.dataScript(
                 grid = converted.grid,
                 text = converted.text,
-                previewBackground = previewBackground,
                 foreground = options.foregroundColor,
                 aspectRatio = options.textAspectRatio,
                 fontPx = htmlFontPx(converted.columns)
             )
-            binding.asciiHtmlWv.loadDataWithBaseURL(
-                null, html, "text/html", "UTF-8", null
-            )
+            pushHtmlBg()
+            pushHtmlData(script)
         } else {
             // 切回图片预览：主动释放虚拟滚动侧的字符/颜色数组，避免大图常驻内存。
             // 下次切回文本模式会重新生成文档，数据不会丢。
@@ -1156,6 +1185,33 @@ class MainActivity : BaseActivity() {
             applyContainerBackground(binding.asciiArtIv)
             binding.asciiArtIv.visibility = View.VISIBLE
             binding.asciiArtIv.setImageBitmap(converted.bitmap)
+        }
+    }
+
+    /**
+     * 增量注入背景。CSS 相同就跳过——切风格/拖滑杆时背景没变，不必让 WebView 多跑一次样式重算。
+     * 壳未就绪时暂存，等 onPageFinished 补发。
+     */
+    private fun pushHtmlBg() {
+        val css = HtmlPreview.bgCss(previewBackground)
+        if (css == appliedHtmlBgCss) return
+        appliedHtmlBgCss = css
+        val script = HtmlPreview.bgScript(previewBackground)
+        if (htmlShellReady) {
+            binding.asciiHtmlWv.evaluateJavascript(script, null)
+        } else {
+            pendingHtmlBg = script
+        }
+    }
+
+    /**
+     * 增量注入行数据。壳未就绪时暂存；就绪后直接注入，无需重建文档。
+     */
+    private fun pushHtmlData(script: String) {
+        if (htmlShellReady) {
+            binding.asciiHtmlWv.evaluateJavascript(script, null)
+        } else {
+            pendingHtmlData = script
         }
     }
 
@@ -2307,10 +2363,15 @@ class MainActivity : BaseActivity() {
                 setOnClickListener {
                     if (!syncingChips) {
                         setPreviewBackground(background)
-                        // 背景现在是渲染参数，改动要重出结果（图片/文本都走这条）。
-                        // HTML 预览同时也直接读 previewBackground，重绘一次即可。
-                        reschedule(0L)
-                        result?.let { renderResult(it) }
+                        if (textMode) {
+                            // 文本预览的颜色来自已生成的 grid，与背景无关；
+                            // 只注入一条 CSS，不重转、不重编码那份大数组。
+                            pushHtmlBg()
+                        } else {
+                            // 图片模式的 bitmap 按背景渲染，必须重转一次。
+                            reschedule(0L)
+                            result?.let { renderResult(it) }
+                        }
                     }
                 }
             }
