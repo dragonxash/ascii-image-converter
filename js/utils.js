@@ -25,6 +25,25 @@ export function loadImageCanvas(file){
   });
 }
 
+/**
+ * 顺时针旋转 canvas 90° 的整数倍，像素精确、无插值。
+ * 90/270 时宽高互换；用 translate+rotate 把源图落到正确象限。
+ */
+export function rotateCanvas(src, degrees){
+  const deg=((degrees%360)+360)%360;
+  if(deg===0) return src;
+  const out=document.createElement('canvas');
+  const swap=deg!==180;
+  out.width=swap?src.height:src.width;
+  out.height=swap?src.width:src.height;
+  const g=out.getContext('2d');
+  if(deg===90){ g.translate(out.width,0); g.rotate(Math.PI/2); }
+  else if(deg===180){ g.translate(out.width,out.height); g.rotate(Math.PI); }
+  else if(deg===270){ g.translate(0,out.height); g.rotate(3*Math.PI/2); }
+  g.drawImage(src,0,0);
+  return out;
+}
+
 /** ArrayBuffer/Uint8Array → 下载文件 */
 export function saveBlob(data, mime, filename){
   const blob = data instanceof Blob ? data : new Blob([data],{type:mime});

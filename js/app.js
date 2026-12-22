@@ -9,7 +9,7 @@ import { convert, importText, maxUsefulColumns } from './core/converter.js';
 import { TEXT_FORMATS, encodeAnsi, decodeAnsi, styleResolve, styleEmbed, detectFormat } from './core/ansitext.js';
 import { encodeAsp, decodeAsp } from './core/asp.js';
 import { encodeGif, canvasFrame } from './core/gifencoder.js';
-import { canvasToBytes, saveBlob, loadImageCanvas, toast, storeGet, storeSet } from './utils.js';
+import { canvasToBytes, saveBlob, loadImageCanvas, rotateCanvas, toast, storeGet, storeSet } from './utils.js';
 import { setLang, getLang, t, applyI18n } from './ui/i18n.js';
 import { askNumber, askPresetParams, editPalette } from './ui/dialogs.js';
 import { openDisguiseDialog } from './ui/disguise.js';
@@ -24,6 +24,7 @@ const S = {
   options: applyPreset(defaultOptions(), 'Terminal'),
   activePreset: 'Terminal',
   sourceCanvas: null,      // 原始图片
+  rotation: 0,             // 源图顺时针旋转角度（0/90/180/270），换图归零
   result: null,            // { canvas, grid, text, ... }
   importedText: null,      // 导入的文本（文字源）
   sourceIsText: false,
@@ -194,7 +195,9 @@ function doConvert(){
     if(S.sourceIsText && S.importedText!=null){
       S.result=importText(S.importedText,S.options,DEFAULT_IMPORT_WIDTH);
     }else if(S.sourceCanvas){
-      S.result=convert(S.sourceCanvas,S.options);
+      // 旋转叠加在源图上、参与转换，字符画内容与导出方向一致
+      const src=rotateCanvas(S.sourceCanvas,S.rotation);
+      S.result=convert(src,S.options);
     }
     refreshImagePreview();
     refreshTextPreview();
@@ -338,6 +341,7 @@ async function importTextFile(file){
     S.importedText=clean;
     S.sourceIsText=true;
     S.sourceCanvas=null;
+    S.rotation=0; // 文字源没有旋转概念
     $('#statusText').textContent=`文字源 · ${clean.length} 字符`;
     syncUIFromState();
     doConvert();
@@ -352,6 +356,8 @@ async function openImageFile(file){
     S.sourceCanvas=await loadImageCanvas(file);
     S.sourceIsText=false;
     S.importedText=null;
+    S.rotation=0; // 新图从原始方向开始
+    $('#btnRotate').title='顺时针旋转 90°（当前 0°）';
     const max=maxUsefulColumns(S.sourceCanvas.width,S.sourceCanvas.height);
     if(S.options.charLineWidth>max) S.options.charLineWidth=max;
     syncUIFromState();
@@ -449,6 +455,14 @@ function bindEvents(){
 
   // 预览标签
   $$('#previewTabs .seg-btn').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+  // 主工具栏：旋转源图（顺时针 90°，四次回到原位）
+  $('#btnRotate').onclick=()=>{
+    if(!S.sourceCanvas || S.sourceIsText){ toast('请先打开图片'); return; }
+    S.rotation=(S.rotation+90)%360;
+    $('#btnRotate').title=`顺时针旋转 90°（当前 ${S.rotation}°）`;
+    toast(`已旋转 ${S.rotation}°`);
+    requestConvert();
+  };
   // 主工具栏缩放（图片预览）
   $('#zoomIn').onclick=()=>setZoom(S.zoom*1.25);
   $('#zoomOut').onclick=()=>setZoom(S.zoom/1.25);
