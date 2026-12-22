@@ -81,6 +81,15 @@ fun AppScreen(state: AppState, scope: CoroutineScope) {
                     Text(state.status, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     if (state.busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
+                    // 旋转源图 90°（含角度提示，四次回到原位）；文字源点了会提示先开图
+                    OutlinedButton(
+                        onClick = { state.rotateSource() },
+                        modifier = Modifier.height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp)
+                    ) {
+                        Text(if (state.rotation == 0) "↻ 旋转" else "↻ ${state.rotation}°", fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.width(8.dp))
                     SegmentedControl(items = listOf(false, true), selected = state.previewTextMode,
                         label = { if (it) s.textPreview else s.imagePreview }) { state.previewTextMode = it }
                 }

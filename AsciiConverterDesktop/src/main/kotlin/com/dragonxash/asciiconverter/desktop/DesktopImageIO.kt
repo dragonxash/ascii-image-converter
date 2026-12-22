@@ -39,6 +39,42 @@ object DesktopImageIO {
         throw IllegalArgumentException("图片解码失败：${e.message}", e)
     }
 
+    /**
+     * 顺时针旋转 90° 的整数倍（degrees ∈ {90,180,270}），像素精确、无插值。
+     * 用 Graphics2D 把源图按象限变换画到新尺寸的画布上，兼容性最好。
+     */
+    fun rotate(bitmap: Bitmap, degrees: Int): Bitmap {
+        val normalized = ((degrees % 360) + 360) % 360
+        if (normalized == 0) return bitmap
+        val src = bitmap.image
+        val out = BufferedImage(
+            if (normalized == 180) src.width else src.height,
+            if (normalized == 180) src.height else src.width,
+            BufferedImage.TYPE_INT_ARGB
+        )
+        val g = out.createGraphics()
+        // 先把原点平移到目标位置，再旋转，源图左上角自然落到正确象限
+        when (normalized) {
+            90 -> {
+                g.translate(out.width.toDouble(), 0.0)
+                g.rotate(Math.toRadians(90.0))
+                g.drawImage(src, 0, 0, null)
+            }
+            180 -> {
+                g.translate(out.width.toDouble(), out.height.toDouble())
+                g.rotate(Math.toRadians(180.0))
+                g.drawImage(src, 0, 0, null)
+            }
+            270 -> {
+                g.translate(0.0, out.height.toDouble())
+                g.rotate(Math.toRadians(270.0))
+                g.drawImage(src, 0, 0, null)
+            }
+        }
+        g.dispose()
+        return Bitmap.fromAwt(out)
+    }
+
     /** 按格式把位图写到输出流。 */
     fun write(bitmap: Bitmap, format: OutputFormat, output: OutputStream) {
         when (format) {

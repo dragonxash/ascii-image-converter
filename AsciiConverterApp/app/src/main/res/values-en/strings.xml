@@ -316,6 +316,10 @@
     <string name="toast_asp_invalid">Not a valid .asp file</string>
     <string name="toast_asp_exporting">Compressing…</string>
     <!-- Disguise -->
+    <string name="menu_rotate">Rotate 90°</string>
+    <string name="menu_rotate_reset">Reset rotation</string>
+    <string name="menu_rotate_toast">Rotated %1$d°</string>
+    <string name="menu_rotate_reset_toast">Rotation reset</string>
     <string name="menu_disguise">Disguise</string>
     <string name="disguise_title">Disguise as image</string>
     <string name="disguise_desc">Pick two images: the outer image is frame 1 shown in chat preview, the hidden image is frame 2 revealed when the full image is opened. Both frames are real pictures.</string>

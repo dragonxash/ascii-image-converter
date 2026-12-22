@@ -44,6 +44,8 @@ enum class TextPreviewColor { Plain, Sixteen, TrueColor }
 class AppState(private val scope: CoroutineScope) {
     var sourceFile by mutableStateOf<File?>(null)
     var sourceBitmap by mutableStateOf<Bitmap?>(null)
+    /** 源图顺时针旋转角度（0/90/180/270），换图/导入文字归零。 */
+    var rotation by mutableStateOf(0)
     var result by mutableStateOf<AsciiArtResult?>(null)
     var options by mutableStateOf(Preset.Terminal.applyTo(AsciiArtOptions()))
     var activePreset by mutableStateOf<Preset>(Preset.Terminal)
@@ -134,6 +136,7 @@ class AppState(private val scope: CoroutineScope) {
                 val bmp = DesktopImageIO.decode(file)
                 withContext(Dispatchers.Main) {
                     sourceBitmap = bmp
+                    rotation = 0 // 新图从原始方向开始
                     status = "${file.name}  ${bmp.width}×${bmp.height}"
                     requestConvert()
                 }
@@ -166,6 +169,23 @@ class AppState(private val scope: CoroutineScope) {
         options = transform(options)
         activePreset = Preset.detect(options)
         requestConvert()
+    }
+
+    /**
+     * 顺时针旋转源图 90°（四次回到原位）。旋转作用在源图上、会重新转换，
+     * 因此字符画内容与导出方向一致。文字源无旋转概念，忽略。
+     */
+    fun rotateSource() {
+        val bmp = sourceBitmap
+        if (bmp == null || sourceIsText) {
+            showToast("请先打开图片")
+            return
+        }
+        val next = (rotation + 90) % 360
+        sourceBitmap = DesktopImageIO.rotate(bmp, 90)
+        rotation = next
+        showToast("已旋转 $next°")
+        requestConvert(0L)
     }
 
     /** 缩放后记住倍数，重启 / 换图直接恢复；复位角标写回 1× 等于清除记忆。 */
@@ -240,6 +260,7 @@ class AppState(private val scope: CoroutineScope) {
         sourceIsText = true
         sourceFile = null
         sourceBitmap = null
+        rotation = 0              // 文字源没有旋转概念
         previewTextMode = false   // 导入的目的是看图
         restoreZoom()
         requestConvert(0L)

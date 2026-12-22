@@ -7,7 +7,7 @@
 
 `Converts photos to ASCII art and back — Android, Windows and Web, fully local.`
 
-[![Release](https://img.shields.io/badge/release-v1.6.12-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.13-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
 [![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows%20%7C%20Web-purple)]()
@@ -17,7 +17,7 @@
 | 项 | 安卓版 | Windows 桌面版 | 网页版 |
 | --- | --- | --- | --- |
 | 工程目录 | `AsciiConverterApp/` | `AsciiConverterDesktop/` | `AsciiConverterWeb/` |
-| 版本 | **1.6.12**（versionCode 29） | 1.0.0 | 1.0.0（对齐 1.6.11 功能） |
+| 版本 | **1.6.13**（versionCode 30） | 1.0.0 | 1.0.0（对齐 1.6.13 功能） |
 | 系统要求 | Android 8.0（API 26）+ | Windows 10 / 11 x64 | 任意现代浏览器（Chrome / Edge / Safari） |
 | 界面语言 | 简中 / EN / 日本語 / 跟随系统 | 简中 / EN / 日本語 | 简中 / EN / 日本語 |
 | 体积 | release 约 1.66 MB | 约 220 MB（含 runtime） | 纯静态，无安装包 |
@@ -41,7 +41,7 @@
 
 ### 装到手机
 
-到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.12.apk`**）直接装。
+到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.13.apk`**）直接装。
 Release 附件用 ASCII 文件名只是为了下载链接稳定。
 
 > 提示「未知来源应用被禁止」时，去系统设置给对应的文件管理器/浏览器开一下
@@ -491,6 +491,7 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.13** | **全端图像旋转**：Android / Windows 桌面 / 网页三端主界面均支持源图顺时针 90° 步进旋转，旋转参与转换、导出方向一致；网页文本预览改真·虚拟滚动 |
 | **1.6.12** | **HTML 文本预览加载提速**：颜色串 RLE 压缩（大图体积降 5–40×）、WebView 壳只建一次 + 数据增量注入，切背景不再重建文档；修字号回归导致的图变扁 |
 | **1.6.11** | **三端缩放记忆 + 网页版 PWA + 文字结果面板缩放**：换图/重启保持上次缩放倍数（复位才回 1×）；网页可装到主屏离线用；文字结果弹窗可缩放字号 |
 | **1.6.10** | **修相册选图读不出来**：photo picker 返回的 Uri 在少数机型上 `ENOENT`，补读媒体权限激活 MediaStore 兜底；选图链路闭环 |
@@ -544,6 +545,14 @@ App 的图片处理全程本地完成、不上传任何图片；「检测更新�
 ---
 
 ## 九、更新日志
+
+### 1.6.13（versionCode 30）
+
+- **全端图像旋转（90° 步进，作用于源图）**：三端主界面各加一个旋转按钮，单击顺时针旋转 90°（0→90→180→270→0），换图 / 导入文字自动归零。旋转在 EXIF 自动转正之后、字符画转换之前应用，因此**字符画内容与导出结果方向一致**，不是只转显示。
+  - 手机端：工具栏旋转图标 + 溢出菜单「旋转复位」，补中/英/日三语言文案。
+  - 桌面端：状态行「↻ 旋转」按钮，显示当前角度；AWT 像素级象限变换，无插值。
+  - 网页端：预览工具栏「↻」按钮，canvas 像素精确旋转；`rotateCanvas` 与点击链路均经 CDP 实测通过。
+- 同步纳入上一轮网页端文本预览的真·虚拟滚动改造（1200×700 大网格首屏仅建 81/700 行）。
 
 ### 1.6.12（versionCode 29）
 

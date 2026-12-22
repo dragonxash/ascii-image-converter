@@ -318,6 +318,10 @@
     <string name="toast_asp_invalid">.asp ファイルではありません</string>
     <string name="toast_asp_exporting">圧縮中…</string>
     <!-- 画像偽装 -->
+    <string name="menu_rotate">90°回転</string>
+    <string name="menu_rotate_reset">回転をリセット</string>
+    <string name="menu_rotate_toast">%1$d°回転しました</string>
+    <string name="menu_rotate_reset_toast">回転をリセットしました</string>
     <string name="menu_disguise">画像偽装</string>
     <string name="disguise_title">画像偽装</string>
     <string name="disguise_desc">2枚の画像を選びます。表画像はチャットのプレビューに表示される1枚目、隠し画像は原図を開いたときに表示される2枚目です。どちらも実際の画像です。</string>

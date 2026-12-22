@@ -9,6 +9,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -121,6 +122,12 @@ class MainActivity : BaseActivity() {
     private var sourceName: String? = null
     private var sourceWidth: Int = 0
     private var sourceHeight: Int = 0
+
+    /**
+     * 源图顺时针旋转角度（0 / 90 / 180 / 270）。换图或导入文字时归零。
+     * 旋转在 PictureDecoder 解码之后、转换之前应用，所以字符画内容与导出方向一致。
+     */
+    private var sourceRotation: Int = 0
 
     /**
      * 当前结果是不是由「导入文字」产生的。
@@ -663,6 +670,16 @@ class MainActivity : BaseActivity() {
         syncCheckUpdateMenuItem(binding.toolBar.menu)
         binding.toolBar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                R.id.action_rotate -> {
+                    rotateSource()
+                    true
+                }
+
+                R.id.action_rotate_reset -> {
+                    resetSourceRotation()
+                    true
+                }
+
                 R.id.action_style -> {
                     showStyleSheet()
                     true
@@ -788,6 +805,25 @@ class MainActivity : BaseActivity() {
         val remembered = AppPrefs.previewZoom(this)
         binding.previewPane.restoreZoom(remembered)
         updateZoomChip(remembered)
+    }
+
+    /** 顺时针旋转 90°（四次回到原位），无源图时忽略。旋转作用在源图上、会重新转换。 */
+    private fun rotateSource() {
+        if (sourceFile == null || sourceIsText) {
+            toast(getString(R.string.toast_no_image))
+            return
+        }
+        sourceRotation = (sourceRotation + 90) % 360
+        toast(getString(R.string.menu_rotate_toast, sourceRotation))
+        scheduleConvert(0L)
+    }
+
+    /** 旋转复位到 0°。 */
+    private fun resetSourceRotation() {
+        if (sourceRotation == 0) return
+        sourceRotation = 0
+        toast(getString(R.string.menu_rotate_reset_toast))
+        scheduleConvert(0L)
     }
 
     // endregion
@@ -1035,6 +1071,7 @@ class MainActivity : BaseActivity() {
         importedText = null
         importedRawText = null
         sourceFile = null
+        sourceRotation = 0 // 新图从原始方向开始
         binding.emptyGroup.visibility = View.GONE
         // 换图了，预览恢复上次记住的倍数（复位角标才回 1×）
         resetPreviewZoom()
@@ -1099,9 +1136,21 @@ class MainActivity : BaseActivity() {
         showLoading(true)
         try {
             val snapshotOptions = optionsForPreview()
+            val rotation = sourceRotation // 主线程快照，避免后台线程读可变字段
             val converted = withContext(Dispatchers.Default) {
                 // 只读本地文件——不再回头去开相册给的 Uri
-                val bitmap = PictureDecoder.decode(file)
+                val decoded = PictureDecoder.decode(file)
+                // 手动旋转叠加在 EXIF 自动转正之上；0° 时直接用解码结果，不多建一张 Bitmap
+                val bitmap = if (rotation == 0) {
+                    decoded
+                } else {
+                    val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+                    val rotated = Bitmap.createBitmap(
+                        decoded, 0, 0, decoded.width, decoded.height, matrix, true
+                    )
+                    decoded.recycle()
+                    rotated
+                }
                 try {
                     AsciiArtConverter.convert(bitmap, snapshotOptions, needText = true) to
                         (bitmap.width to bitmap.height)
@@ -1299,6 +1348,7 @@ class MainActivity : BaseActivity() {
         sourceIsText = true
         sourceFile = null
         sourceName = null
+        sourceRotation = 0 // 文字源没有旋转概念
         sourceWidth = 0
         sourceHeight = 0
         // 导入的目的就是看图，别停在文本预览模式

@@ -318,6 +318,10 @@
     <string name="toast_asp_invalid">不是有效的 .asp 文件</string>
     <string name="toast_asp_exporting">正在压缩…</string>
     <!-- 图片伪装 -->
+    <string name="menu_rotate">旋转 90°</string>
+    <string name="menu_rotate_reset">旋转复位</string>
+    <string name="menu_rotate_toast">已旋转 %1$d°</string>
+    <string name="menu_rotate_reset_toast">旋转已复位</string>
     <string name="menu_disguise">图片伪装</string>
     <string name="disguise_title">图片伪装</string>
     <string name="disguise_desc">选两张图：外显图是聊天预览看到的第一帧，隐藏图是点开原图后才显示的第二帧。两帧都是图片，生成两帧动画 WebP。</string>
