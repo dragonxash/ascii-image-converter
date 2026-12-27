@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- decimen 喷泉码发送设置：数值/字母选项，语言无关 -->
+    <string-array name="dm_fps_entries">
+        <item>10</item>
+        <item>15</item>
+        <item>20</item>
+        <item>24</item>
+        <item>30</item>
+        <item>55</item>
+        <item>60</item>
+    </string-array>
+    <string-array name="dm_bytes_entries">
+        <item>500</item>
+        <item>1000</item>
+        <item>1465</item>
+        <item>1850</item>
+        <item>2331</item>
+        <item>2953</item>
+    </string-array>
+    <string-array name="dm_ecc_entries">
+        <item>L</item>
+        <item>M</item>
+        <item>Q</item>
+        <item>H</item>
+    </string-array>
+    <!-- 导出动画设置：与 sender.html 的 cfg-export-* 选项一一对应 -->
+    <string-array name="dm_exp_fps_entries">
+        <item>5</item>
+        <item>10</item>
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
+    </string-array>
+    <string-array name="dm_exp_scale_entries">
+        <item>1×</item>
+        <item>2×</item>
+        <item>4×</item>
+        <item>8×</item>
+    </string-array>
+    <string-array name="dm_exp_cycles_entries">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+</resources>

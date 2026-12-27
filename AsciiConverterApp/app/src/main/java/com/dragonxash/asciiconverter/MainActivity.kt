@@ -32,6 +32,8 @@ import android.view.ViewGroup
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.GridLayout
@@ -45,6 +47,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.dragonxash.asciiconverter.core.AnsiText
 import com.dragonxash.asciiconverter.core.AnsiTextFormat
@@ -59,6 +62,7 @@ import com.dragonxash.asciiconverter.core.AsciiArtExporter
 import com.dragonxash.asciiconverter.core.AsciiArtOptions
 import com.dragonxash.asciiconverter.core.AsciiArtResult
 import com.dragonxash.asciiconverter.core.ContentStreams
+import com.dragonxash.asciiconverter.core.DecimenTransfer
 import com.dragonxash.asciiconverter.core.Diagnostics
 import com.dragonxash.asciiconverter.core.MediaReadPermission
 import com.dragonxash.asciiconverter.core.DitherFamily
@@ -80,7 +84,9 @@ import com.dragonxash.asciiconverter.databinding.ActivityMainBinding
 import com.dragonxash.asciiconverter.databinding.DialogImportTextBinding
 import com.dragonxash.asciiconverter.databinding.DialogPaletteBinding
 import com.dragonxash.asciiconverter.databinding.DialogStyleBinding
+import com.dragonxash.asciiconverter.databinding.DialogDecimenBinding
 import com.dragonxash.asciiconverter.databinding.DialogTextOutputBinding
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -339,10 +345,14 @@ class MainActivity : BaseActivity() {
             )
     }
 
-    // region 文件传递（喷泉二维码）的入口
+    // region 文件传递（内嵌 Decimen Optical Transfer v0.5.3）的入口
 
-    /** 传文件：任意类型都能选，不限图片。 */
-    private val qrFileLauncher = registerForActivityResult(
+    private var decimenSheet: BottomSheetDialog? = null
+    private var decimenTransfer: DecimenTransfer? = null
+    private var decimenFullscreen = false
+
+    /** 发送端文件选择器：把选中的 Uri 交回 WebView。 */
+    private val decimenFileLauncher = registerForActivityResult(
         PersistableOpenDocument()
     ) { uri ->
         if (uri != null) {
@@ -353,16 +363,15 @@ class MainActivity : BaseActivity() {
                 )
             }
         }
+        decimenTransfer?.onFileChosen(uri)
     }
 
-    /** 收文件：扫码要相机权限。 */
-    private val qrCameraLauncher = registerForActivityResult(
+    /** 接收端相机权限：结果转交 DecimenTransfer 的 PermissionRequest。 */
+    private val decimenCameraLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-        } else {
-            toast(getString(R.string.qr_camera_denied))
-        }
+        if (!granted) toast(getString(R.string.qr_camera_denied))
+        decimenTransfer?.onCameraPermissionResult(granted)
     }
 
     // endregion
@@ -668,15 +677,11 @@ class MainActivity : BaseActivity() {
     private fun bindViews() {
         // app:menu 静态加载完就能拿到菜单，设置「检测更新」的初始勾选态
         syncCheckUpdateMenuItem(binding.toolBar.menu)
+        syncTransferAnyMenuItem(binding.toolBar.menu)
         binding.toolBar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                R.id.action_rotate -> {
-                    rotateSource()
-                    true
-                }
-
-                R.id.action_rotate_reset -> {
-                    resetSourceRotation()
+                R.id.action_transfer -> {
+                    showTransferSheet()
                     true
                 }
 
@@ -722,6 +727,11 @@ class MainActivity : BaseActivity() {
 
                 R.id.action_check_update -> {
                     toggleCheckUpdate(item)
+                    true
+                }
+
+                R.id.action_transfer_any -> {
+                    toggleTransferAny(item)
                     true
                 }
 
@@ -815,6 +825,7 @@ class MainActivity : BaseActivity() {
         }
         sourceRotation = (sourceRotation + 90) % 360
         toast(getString(R.string.menu_rotate_toast, sourceRotation))
+        styleSheetBinding?.let { syncRotationUi(it) }
         scheduleConvert(0L)
     }
 
@@ -823,7 +834,15 @@ class MainActivity : BaseActivity() {
         if (sourceRotation == 0) return
         sourceRotation = 0
         toast(getString(R.string.menu_rotate_reset_toast))
+        styleSheetBinding?.let { syncRotationUi(it) }
         scheduleConvert(0L)
+    }
+
+    /** 样式面板里的旋转区：角度与复位按钮状态跟着 sourceRotation 走。 */
+    private fun syncRotationUi(sheetBinding: DialogStyleBinding) {
+        sheetBinding.styleRotateValueTv.text =
+            getString(R.string.settings_rotate_value, sourceRotation)
+        sheetBinding.styleRotateResetBtn.isEnabled = sourceRotation != 0
     }
 
     // endregion
@@ -2484,6 +2503,10 @@ class MainActivity : BaseActivity() {
         }
         sheetBinding.paletteBtn.clicks { showPaletteDialog() }
 
+        // 图像旋转：从工具栏移进样式面板，单击 +90°、复位回 0°，都作用在源图上
+        sheetBinding.styleRotateBtn.clicks { rotateSource() }
+        sheetBinding.styleRotateResetBtn.clicks { resetSourceRotation() }
+
         // 数字点一下就能直接敲——拖滑杆很难精确停在某个值上
         sheetBinding.charWidthValueTv.clicks { showCharWidthInput() }
 
@@ -2595,6 +2618,7 @@ class MainActivity : BaseActivity() {
             syncPreviewBgChips(sheetBinding, previewBackground)
             syncPc98Ui(sheetBinding)
             syncBlocksOnlyUi(sheetBinding)
+            syncRotationUi(sheetBinding)
         } finally {
             syncingSheet = false
         }
@@ -3245,7 +3269,8 @@ class MainActivity : BaseActivity() {
                         actual
                     ) + "\n\n" +
                     getString(R.string.about_source, UpdateChecker.SOURCE_URL) + "\n\n" +
-                    getString(R.string.about_asp_format)
+                    getString(R.string.about_asp_format) + "\n\n" +
+                    getString(R.string.qr_about_third_party)
             )
             .setPositiveButton(R.string.about_ok, null)
             .setNeutralButton(R.string.about_open_source) { _, _ ->
@@ -3288,6 +3313,33 @@ class MainActivity : BaseActivity() {
             isChecked = enabled
             title = getString(
                 if (enabled) R.string.menu_check_update_on else R.string.menu_check_update_off
+            )
+        }
+    }
+
+    /** 点「二维码传其他文件」菜单项：切换并持久化，默认关时只收发当前显示的图。 */
+    private fun toggleTransferAny(item: android.view.MenuItem) {
+        val enabling = !AppPrefs.decimenAnyFiles(this)
+        AppPrefs.setDecimenAnyFiles(this, enabling)
+        item.isChecked = enabling
+        item.title = getString(
+            if (enabling) R.string.qr_any_files_on else R.string.qr_any_files_off
+        )
+        toast(
+            getString(
+                if (enabling) R.string.qr_any_files_switch_on else R.string.qr_any_files_switch_off
+            )
+        )
+        decimenTransfer?.applyAnyFilesUi()
+    }
+
+    /** 初始化菜单里「二维码传其他文件」的勾选态与标题。 */
+    private fun syncTransferAnyMenuItem(menu: android.view.Menu) {
+        val enabled = AppPrefs.decimenAnyFiles(this)
+        menu.findItem(R.id.action_transfer_any)?.apply {
+            isChecked = enabled
+            title = getString(
+                if (enabled) R.string.qr_any_files_on else R.string.qr_any_files_off
             )
         }
     }
@@ -3395,64 +3447,355 @@ class MainActivity : BaseActivity() {
 
     // endregion
 
-    // region 文件传递
+    // region 文件传递（内嵌 Decimen Optical Transfer v0.5.3）
 
+    private fun showTransferSheet() {
+        decimenSheet?.let {
+            it.show()
+            return
+        }
+        val sheetBinding = DialogDecimenBinding.inflate(layoutInflater)
+        val dialog = BottomSheetDialog(this)
+        dialog.setContentView(sheetBinding.root)
+        dialog.behavior.isFitToContents = true
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        dialog.setOnDismissListener {
+            // 关掉面板即释放 WebView，避免占用相机与内存；下次打开重建
+            decimenFullscreen = false
+            decimenTransfer?.destroy()
+            decimenTransfer = null
+            decimenSheet = null
+        }
 
+        val transfer = DecimenTransfer(
+            activity = this,
+            requestCamera = { decimenCameraLauncher.launch(Manifest.permission.CAMERA) },
+            chooseFile = { decimenFileLauncher.launch(arrayOf("*/*")) },
+            onFileSaved = { uri, name, mime -> onDecimenFileSaved(uri, name, mime) },
+            onNotice = { toast(it) },
+            onError = { reportError(it, "二维码传文件") },
+            allowAnyFiles = { AppPrefs.decimenAnyFiles(this@MainActivity) },
+            onCameras = { cams -> fillDecimenCameras(sheetBinding, cams) },
+            onTextReceived = { text -> onDecimenTextReceived(text) }
+        )
+        decimenTransfer = transfer
+        transfer.attach(sheetBinding.decimenWv)
+        wireDecimenSettings(sheetBinding, transfer)
+        sheetBinding.decimenViewTap.clicks { toggleDecimenFullscreen(sheetBinding, dialog) }
+        sheetBinding.decimenFullscreenExit.clicks { toggleDecimenFullscreen(sheetBinding, dialog) }
 
+        sheetBinding.decimenModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val isSend = checkedId == R.id.decimen_send_btn
+            transfer.loadMode(
+                if (isSend) DecimenTransfer.Mode.Send else DecimenTransfer.Mode.Receive
+            )
+            sheetBinding.decimenCurrentBtn.visibility = if (isSend) View.VISIBLE else View.GONE
+            // 发送设置/导出动画/接收设置互斥显示
+            val settingsVisible = if (isSend) View.VISIBLE else View.GONE
+            sheetBinding.decimenSettingsToggle.visibility = settingsVisible
+            sheetBinding.decimenExportToggle.visibility = settingsVisible
+            if (!isSend) {
+                sheetBinding.decimenSettingsBox.visibility = View.GONE
+                sheetBinding.decimenExportBox.visibility = View.GONE
+            }
+            sheetBinding.decimenCameraBox.visibility = if (isSend) View.GONE else View.VISIBLE
+            if (isSend) {
+                // 切回发送时清空摄像头下拉，避免下次接收沿用旧列表
+                sheetBinding.decimenCameraSp.adapter = null
+            }
+            sheetBinding.decimenViewLabelTv.text =
+                getString(if (isSend) R.string.qr_view_send_label else R.string.qr_view_receive_label)
+        }
+        sheetBinding.decimenCurrentBtn.clicks { sendCurrentViaDecimen() }
 
-    /** 收到的图片：走正常的载入链路，和从相册选图完全一样。 */
-    internal fun importReceivedImage(uri: Uri, name: String) {
-        loadImage(uri, name)
+        decimenSheet = dialog
+        dialog.show()
     }
 
-    /** 收到的非图片文件，用户选了「导入文字」时走这里。 */
+    /**
+     * 方块全屏放大：BottomSheet 自身撑满屏幕，WebView 留在原窗口，相机与码流不中断。
+     * 全屏时隐藏方块以外的内容，方块高度铺满；退出时恢复。
+     */
+    private fun toggleDecimenFullscreen(b: DialogDecimenBinding, dialog: BottomSheetDialog) {
+        val root = b.decimenContentRoot
+        val frame = b.decimenViewFrame
+        val enter = !decimenFullscreen
+        decimenFullscreen = enter
+
+        if (enter) {
+            b.decimenScroll.isNestedScrollingEnabled = false
+            root.setPadding(0, 0, 0, 0)
+            for (i in 0 until root.childCount) {
+                val child = root.getChildAt(i)
+                if (child !== frame) child.visibility = View.GONE
+            }
+            frame.layoutParams = frame.layoutParams.apply {
+                height = ViewGroup.LayoutParams.MATCH_PARENT
+            }
+            dialog.window?.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            b.decimenFullscreenExit.visibility = View.VISIBLE
+        } else {
+            b.decimenScroll.isNestedScrollingEnabled = true
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            root.setPadding(pad, (16 * resources.displayMetrics.density).toInt(), pad,
+                (16 * resources.displayMetrics.density).toInt())
+            // 恢复所有子 View 的可见性（按当前模式决定）
+            val isSend = b.decimenModeGroup.checkedButtonId == R.id.decimen_send_btn
+            for (i in 0 until root.childCount) {
+                val child = root.getChildAt(i)
+                child.visibility = when (child.id) {
+                    R.id.decimen_settings_toggle, R.id.decimen_settings_box,
+                    R.id.decimen_export_toggle, R.id.decimen_export_box ->
+                        if (isSend) View.VISIBLE else View.GONE
+                    R.id.decimen_camera_box -> if (isSend) View.GONE else View.VISIBLE
+                    else -> View.VISIBLE
+                }
+            }
+            if (!isSend) {
+                b.decimenSettingsBox.visibility = View.GONE
+                b.decimenExportBox.visibility = View.GONE
+            }
+            frame.layoutParams = frame.layoutParams.apply {
+                height = (440 * resources.displayMetrics.density).toInt()
+            }
+            dialog.window?.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            b.decimenFullscreenExit.visibility = View.GONE
+        }
+    }
+
+    /** 绑定喷泉码发送设置：改值即写入偏好并即时应用到已加载的发送页。 */
+    private fun wireDecimenSettings(b: DialogDecimenBinding, transfer: DecimenTransfer) {
+        val cur = AppPrefs.decimenSendSettings(this)
+
+        // grid 的文案要跟随语言，单独用 ArrayAdapter；数值/字母选项用 xml 数组。
+        val gridLabels = arrayOf(
+            getString(R.string.qr_layout_1),
+            getString(R.string.qr_layout_2),
+            getString(R.string.qr_layout_4),
+            getString(R.string.qr_layout_6)
+        )
+        b.decimenGridSp.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, gridLabels
+        )
+
+        fun save() {
+            val s = AppPrefs.DecimenSendSettings(
+                fps = AppPrefs.DM_FPS_CHOICES[b.decimenFpsSp.selectedItemPosition]
+                    .takeIf { it in AppPrefs.DM_FPS_CHOICES } ?: AppPrefs.DM_DEFAULT_FPS,
+                bytes = AppPrefs.DM_BYTES_CHOICES[b.decimenBytesSp.selectedItemPosition]
+                    .takeIf { it in AppPrefs.DM_BYTES_CHOICES } ?: AppPrefs.DM_DEFAULT_BYTES,
+                ecc = AppPrefs.DM_ECC_CHOICES.getOrElse(b.decimenEccSp.selectedItemPosition) {
+                    AppPrefs.DM_DEFAULT_ECC
+                },
+                grid = AppPrefs.DM_GRID_CHOICES.getOrElse(b.decimenGridSp.selectedItemPosition) {
+                    AppPrefs.DM_DEFAULT_GRID
+                },
+                size = 300 + b.decimenSizeSb.progress * 50
+            )
+            AppPrefs.setDecimenSendSettings(this, s)
+            b.decimenSizeLabel.text =
+                getString(R.string.qr_setting_size) + "  " + getString(R.string.qr_setting_size_value, s.size)
+            transfer.applySendSettings()
+        }
+
+        b.decimenFpsSp.setSelection(AppPrefs.DM_FPS_CHOICES.indexOf(cur.fps).coerceAtLeast(0))
+        b.decimenBytesSp.setSelection(AppPrefs.DM_BYTES_CHOICES.indexOf(cur.bytes).coerceAtLeast(0))
+        b.decimenEccSp.setSelection(AppPrefs.DM_ECC_CHOICES.indexOf(cur.ecc).coerceAtLeast(0))
+        b.decimenGridSp.setSelection(AppPrefs.DM_GRID_CHOICES.indexOf(cur.grid).coerceAtLeast(0))
+        b.decimenSizeSb.progress = (cur.size - 300) / 50
+        b.decimenSizeSb.max = (1200 - 300) / 50
+        b.decimenSizeLabel.text =
+            getString(R.string.qr_setting_size) + "  " + getString(R.string.qr_setting_size_value, cur.size)
+
+        val onPick = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                save()
+            }
+        }
+        b.decimenFpsSp.onItemSelectedListener = onPick
+        b.decimenBytesSp.onItemSelectedListener = onPick
+        b.decimenEccSp.onItemSelectedListener = onPick
+        b.decimenGridSp.onItemSelectedListener = onPick
+        b.decimenSizeSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) save()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        b.decimenSettingsToggle.clicks {
+            val open = b.decimenSettingsBox.visibility != View.VISIBLE
+            b.decimenSettingsBox.visibility = if (open) View.VISIBLE else View.GONE
+        }
+
+        // 导出动画设置：格式 / 帧率 / 模块缩放 / 循环次数
+        val expCur = AppPrefs.decimenExportSettings(this)
+        val formatLabels = arrayOf(
+            getString(R.string.qr_export_format_apng),
+            getString(R.string.qr_export_format_zip)
+        )
+        b.decimenExpFormatSp.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, formatLabels
+        )
+        fun saveExport() {
+            val s = AppPrefs.DecimenExportSettings(
+                format = AppPrefs.DM_EXP_FORMATS.getOrElse(b.decimenExpFormatSp.selectedItemPosition) {
+                    AppPrefs.DM_DEFAULT_EXP_FORMAT
+                },
+                fps = AppPrefs.DM_EXP_FPS_CHOICES.getOrElse(b.decimenExpFpsSp.selectedItemPosition) {
+                    AppPrefs.DM_DEFAULT_EXP_FPS
+                },
+                scale = AppPrefs.DM_EXP_SCALE_CHOICES.getOrElse(b.decimenExpScaleSp.selectedItemPosition) {
+                    AppPrefs.DM_DEFAULT_EXP_SCALE
+                },
+                cycles = AppPrefs.DM_EXP_CYCLES_CHOICES.getOrElse(b.decimenExpCyclesSp.selectedItemPosition) {
+                    AppPrefs.DM_DEFAULT_EXP_CYCLES
+                }
+            )
+            AppPrefs.setDecimenExportSettings(this, s)
+            transfer.applyExportSettings()
+        }
+        b.decimenExpFormatSp.setSelection(
+            AppPrefs.DM_EXP_FORMATS.indexOf(expCur.format).coerceAtLeast(0)
+        )
+        b.decimenExpFpsSp.setSelection(
+            AppPrefs.DM_EXP_FPS_CHOICES.indexOf(expCur.fps).coerceAtLeast(0)
+        )
+        b.decimenExpScaleSp.setSelection(
+            AppPrefs.DM_EXP_SCALE_CHOICES.indexOf(expCur.scale).coerceAtLeast(0)
+        )
+        b.decimenExpCyclesSp.setSelection(
+            AppPrefs.DM_EXP_CYCLES_CHOICES.indexOf(expCur.cycles).coerceAtLeast(0)
+        )
+        val onExpPick = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                saveExport()
+            }
+        }
+        b.decimenExpFormatSp.onItemSelectedListener = onExpPick
+        b.decimenExpFpsSp.onItemSelectedListener = onExpPick
+        b.decimenExpScaleSp.onItemSelectedListener = onExpPick
+        b.decimenExpCyclesSp.onItemSelectedListener = onExpPick
+        b.decimenExportToggle.clicks {
+            val open = b.decimenExportBox.visibility != View.VISIBLE
+            b.decimenExportBox.visibility = if (open) View.VISIBLE else View.GONE
+        }
+        b.decimenExportBtn.clicks { transfer.startExport() }
+
+        // 摄像头下拉：保存当前设备 id 到 tag，选中时切到对应摄像头
+        b.decimenCameraSp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                val ids = b.decimenCameraSp.tag as? List<*> ?: return
+                val deviceId = ids.getOrNull(pos) as? String ?: return
+                if (deviceId.isEmpty()) return  // 第一项是「自动」
+                transfer.switchCamera(deviceId)
+            }
+        }
+    }
+
+    /** 接收端枚举到摄像头后填充下拉：第一项「自动」，其余为具体设备。 */
+    private fun fillDecimenCameras(b: DialogDecimenBinding, cams: List<Pair<String, String>>) {
+        val labels = mutableListOf(getString(R.string.qr_camera_auto))
+        val ids = mutableListOf("")  // 空 = 页面默认（facingMode environment）
+        cams.forEach { (id, label) ->
+            labels.add(label)
+            ids.add(id)
+        }
+        val adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, labels
+        )
+        b.decimenCameraSp.adapter = adapter
+        b.decimenCameraSp.tag = ids
+    }
+
+    /** 把当前转换结果直接交给内嵌发送页，省去「先保存再找文件」这一步。 */
+    private fun sendCurrentViaDecimen() {
+        val converted = result
+        if (converted == null) {
+            toast(getString(R.string.toast_no_result))
+            return
+        }
+        val format = AppPrefs.outputFormat(this)
+        lifecycleScope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    AsciiArtExporter.writeImageToCache(
+                        applicationContext,
+                        converted.bitmap,
+                        baseName(),
+                        format
+                    )
+                }
+                decimenTransfer?.sendCurrentFile(file, format.mimeType)
+            } catch (e: Throwable) {
+                reportError(e, "载入当前结果到二维码")
+            }
+        }
+    }
+
+    /**
+     * 收到后一律落盘到下载目录；图片和 txt/asp 自动导入转换器，
+     * 其余文件格式只保存、不导入，避免把 zip/pdf 之类当文本塞进 ASCII 编辑器。
+     */
+    private fun onDecimenFileSaved(uri: Uri, name: String, mime: String) {
+        decimenSheet?.dismiss()
+        val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
+        when {
+            mime.startsWith("image/") -> loadImage(uri, name)
+            ext == "txt" || ext == "asp" -> importReceivedText(uri, name)
+            else -> toast(getString(R.string.qr_saved, name))
+        }
+    }
+
+    /** 收到纯文本后自动导入转换器。 */
+    private fun onDecimenTextReceived(text: String) {
+        decimenSheet?.dismiss()
+        importReceivedTextContent(text, getString(R.string.qr_text_name))
+    }
+
+    /** 收到的非图片文件，按文字结果导入。 */
     internal fun importReceivedText(uri: Uri, name: String) {
         lifecycleScope.launch {
             try {
                 val text = withContext(Dispatchers.IO) {
                     ContentStreams.readText(applicationContext, uri)
                 }
-                val colors = ansiColorCount(text)
-                val sheetBinding = importSheetBinding
-                if (sheetBinding == null) {
-                    val mark = applyImportedText(text)
-                    toast(noticeFor(text, colors) + "\n" + styleNotice(mark))
-                    return@launch
-                }
-                sheetBinding.importEt.setText(text)
-                sheetBinding.importEt.setSelection(sheetBinding.importEt.text?.length ?: 0)
-                toast(
-                    if (colors > 0) {
-                        getString(R.string.toast_ansi_detected, colors)
-                    } else {
-                        getString(R.string.toast_txt_loaded, name)
-                    }
-                )
+                importReceivedTextContent(text, name)
             } catch (e: Throwable) {
                 reportError(e, "导入收到的文字")
             }
         }
     }
 
-    /** 长按二维码保存当前帧。 */
-    internal fun saveFrameToGallery(bitmap: Bitmap) {
-        withStoragePermission {
-            lifecycleScope.launch {
-                try {
-                    val saved = withContext(Dispatchers.IO) {
-                        AsciiArtExporter.saveImage(
-                            applicationContext,
-                            bitmap,
-                            "fountain-qr",
-                            OutputFormat.Png
-                        )
-                    }
-                    toast(getString(R.string.qr_saved, saved.displayName))
-                } catch (e: Throwable) {
-                    reportError(e, "保存二维码")
-                }
-            }
+    private fun importReceivedTextContent(text: String, name: String) {
+        val colors = ansiColorCount(text)
+        val sheetBinding = importSheetBinding
+        if (sheetBinding == null) {
+            val mark = applyImportedText(text)
+            toast(noticeFor(text, colors) + "\n" + styleNotice(mark))
+            return
         }
+        sheetBinding.importEt.setText(text)
+        sheetBinding.importEt.setSelection(sheetBinding.importEt.text?.length ?: 0)
+        toast(
+            if (colors > 0) {
+                getString(R.string.toast_ansi_detected, colors)
+            } else {
+                getString(R.string.toast_txt_loaded, name)
+            }
+        )
     }
 
     // endregion

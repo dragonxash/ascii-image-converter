@@ -41,35 +41,6 @@ object AppPrefs {
     const val DEFAULT_QUICK_WIDTH_1 = 120
     const val DEFAULT_QUICK_WIDTH_2 = 320
 
-    /** 喷泉二维码的播放帧率。 */
-    private const val KEY_QR_FPS = "qr_fps"
-
-    /** 可选帧率：太低扫不完，太高摄像头抓不住，8～20 是实测比较稳的区间。 */
-    val QR_FPS_CHOICES = intArrayOf(8, 12, 16, 20)
-
-    const val DEFAULT_QR_FPS = 8
-
-    fun qrFrameRate(context: Context): Int {
-        val stored = prefs(context).getInt(KEY_QR_FPS, DEFAULT_QR_FPS)
-        return if (stored in QR_FPS_CHOICES) stored else DEFAULT_QR_FPS
-    }
-
-    fun setQrFrameRate(context: Context, fps: Int) {
-        prefs(context).edit().putInt(KEY_QR_FPS, fps).apply()
-    }
-
-    /** 二维码纠错等级：L = 容量优先（默认），M = 抗污损。 */
-    private const val KEY_QR_ECC = "qr_ecc"
-
-    fun qrEcc(context: Context): String {
-        val stored = prefs(context).getString(KEY_QR_ECC, "L")
-        return if (stored == "M") "M" else "L"
-    }
-
-    fun setQrEcc(context: Context, level: String) {
-        prefs(context).edit().putString(KEY_QR_ECC, if (level == "M") "M" else "L").apply()
-    }
-
     /**
      * @param slot 1 或 2。
      * @return 该槽位保存的常用宽度。旧版本存的值可能超出当前范围，读的时候夹紧。
@@ -149,6 +120,113 @@ object AppPrefs {
 
     fun setCheckUpdateOnStart(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_CHECK_UPDATE, enabled).apply()
+    }
+
+    /** 二维码传输是否允许收发任意文件；默认关闭，只收发当前显示的图片。 */
+    private const val KEY_DECIMEN_ANY_FILES = "decimen_any_files"
+
+    fun decimenAnyFiles(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DECIMEN_ANY_FILES, false)
+
+    fun setDecimenAnyFiles(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DECIMEN_ANY_FILES, enabled).apply()
+    }
+
+    // ---- 喷泉二维码发送设置（对齐 decimen 页的 cfg-fps/bytes/ecc/grid/size）----
+    private const val KEY_DM_FPS = "decimen_fps"
+    private const val KEY_DM_BYTES = "decimen_bytes"
+    private const val KEY_DM_ECC = "decimen_ecc"
+    private const val KEY_DM_GRID = "decimen_grid"
+    private const val KEY_DM_SIZE = "decimen_size"
+
+    /** decimen 发送页的出厂值，与 standalone HTML 的 selected 一致。 */
+    const val DM_DEFAULT_FPS = 60
+    const val DM_DEFAULT_BYTES = 2953
+    const val DM_DEFAULT_ECC = "L"
+    const val DM_DEFAULT_GRID = 1
+    const val DM_DEFAULT_SIZE = 900
+
+    val DM_FPS_CHOICES = intArrayOf(10, 15, 20, 24, 30, 55, 60)
+    val DM_BYTES_CHOICES = intArrayOf(500, 1000, 1465, 1850, 2331, 2953)
+    val DM_ECC_CHOICES = arrayOf("L", "M", "Q", "H")
+    val DM_GRID_CHOICES = intArrayOf(1, 2, 4, 6)
+
+    data class DecimenSendSettings(
+        val fps: Int = DM_DEFAULT_FPS,
+        val bytes: Int = DM_DEFAULT_BYTES,
+        val ecc: String = DM_DEFAULT_ECC,
+        val grid: Int = DM_DEFAULT_GRID,
+        val size: Int = DM_DEFAULT_SIZE
+    )
+
+    fun decimenSendSettings(context: Context): DecimenSendSettings {
+        val p = prefs(context)
+        val fps = p.getInt(KEY_DM_FPS, DM_DEFAULT_FPS)
+            .takeIf { it in DM_FPS_CHOICES } ?: DM_DEFAULT_FPS
+        val bytes = p.getInt(KEY_DM_BYTES, DM_DEFAULT_BYTES)
+            .takeIf { it in DM_BYTES_CHOICES } ?: DM_DEFAULT_BYTES
+        val ecc = p.getString(KEY_DM_ECC, DM_DEFAULT_ECC)
+            .takeIf { it in DM_ECC_CHOICES } ?: DM_DEFAULT_ECC
+        val grid = p.getInt(KEY_DM_GRID, DM_DEFAULT_GRID)
+            .takeIf { it in DM_GRID_CHOICES } ?: DM_DEFAULT_GRID
+        val size = p.getInt(KEY_DM_SIZE, DM_DEFAULT_SIZE).coerceIn(300, 1200)
+        return DecimenSendSettings(fps, bytes, ecc, grid, size)
+    }
+
+    fun setDecimenSendSettings(context: Context, s: DecimenSendSettings) {
+        prefs(context).edit()
+            .putInt(KEY_DM_FPS, s.fps)
+            .putInt(KEY_DM_BYTES, s.bytes)
+            .putString(KEY_DM_ECC, s.ecc)
+            .putInt(KEY_DM_GRID, s.grid)
+            .putInt(KEY_DM_SIZE, s.size)
+            .apply()
+    }
+
+    // ---- 导出动画设置（对齐 decimen 页的 cfg-export-format/fps/scale/cycles）----
+    private const val KEY_DM_EXP_FORMAT = "decimen_exp_format"
+    private const val KEY_DM_EXP_FPS = "decimen_exp_fps"
+    private const val KEY_DM_EXP_SCALE = "decimen_exp_scale"
+    private const val KEY_DM_EXP_CYCLES = "decimen_exp_cycles"
+
+    const val DM_DEFAULT_EXP_FORMAT = "apng"
+    const val DM_DEFAULT_EXP_FPS = 10
+    const val DM_DEFAULT_EXP_SCALE = 4
+    const val DM_DEFAULT_EXP_CYCLES = 2
+
+    val DM_EXP_FORMATS = arrayOf("apng", "zip")
+    val DM_EXP_FPS_CHOICES = intArrayOf(5, 10, 15, 30, 60)
+    val DM_EXP_SCALE_CHOICES = intArrayOf(1, 2, 4, 8)
+    val DM_EXP_CYCLES_CHOICES = intArrayOf(1, 2, 3, 4, 5)
+
+    data class DecimenExportSettings(
+        val format: String = DM_DEFAULT_EXP_FORMAT,
+        val fps: Int = DM_DEFAULT_EXP_FPS,
+        val scale: Int = DM_DEFAULT_EXP_SCALE,
+        val cycles: Int = DM_DEFAULT_EXP_CYCLES
+    )
+
+    fun decimenExportSettings(context: Context): DecimenExportSettings {
+        val p = prefs(context)
+        return DecimenExportSettings(
+            format = p.getString(KEY_DM_EXP_FORMAT, DM_DEFAULT_EXP_FORMAT)
+                .takeIf { it in DM_EXP_FORMATS } ?: DM_DEFAULT_EXP_FORMAT,
+            fps = p.getInt(KEY_DM_EXP_FPS, DM_DEFAULT_EXP_FPS)
+                .takeIf { it in DM_EXP_FPS_CHOICES } ?: DM_DEFAULT_EXP_FPS,
+            scale = p.getInt(KEY_DM_EXP_SCALE, DM_DEFAULT_EXP_SCALE)
+                .takeIf { it in DM_EXP_SCALE_CHOICES } ?: DM_DEFAULT_EXP_SCALE,
+            cycles = p.getInt(KEY_DM_EXP_CYCLES, DM_DEFAULT_EXP_CYCLES)
+                .takeIf { it in DM_EXP_CYCLES_CHOICES } ?: DM_DEFAULT_EXP_CYCLES
+        )
+    }
+
+    fun setDecimenExportSettings(context: Context, s: DecimenExportSettings) {
+        prefs(context).edit()
+            .putString(KEY_DM_EXP_FORMAT, s.format)
+            .putInt(KEY_DM_EXP_FPS, s.fps)
+            .putInt(KEY_DM_EXP_SCALE, s.scale)
+            .putInt(KEY_DM_EXP_CYCLES, s.cycles)
+            .apply()
     }
 
     /**

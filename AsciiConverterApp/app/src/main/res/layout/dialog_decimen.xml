@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/decimen_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/bg_surface_high"
+    android:fillViewport="false"
+    android:overScrollMode="ifContentScrolls"
+    android:scrollbars="vertical">
+
+    <LinearLayout
+        android:id="@+id/decimen_content_root"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="16dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/qr_title"
+        android:textColor="@color/text_primary"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/qr_hint_idle"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp" />
+
+    <!-- 显示方块：喷泉二维码 / 摄像头画面都在这里，和伪装面板的预览框同款 -->
+    <FrameLayout
+        android:id="@+id/decimen_view_frame"
+        android:layout_width="match_parent"
+        android:layout_height="440dp"
+        android:layout_marginTop="12dp"
+        android:background="@color/bg_deep"
+        tools:contentDescription="@string/qr_hint_idle">
+
+        <WebView
+            android:id="@+id/decimen_wv"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/bg_deep" />
+
+        <!-- 透明点击层：点方块任意处进入全屏放大（BottomSheet 自身全屏，WebView 不搬窗口） -->
+        <View
+            android:id="@+id/decimen_view_tap"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent" />
+
+        <ImageButton
+            android:id="@+id/decimen_fullscreen_exit"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@android:string/cancel"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:tint="#FFFFFF"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/decimen_view_label_tv"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="10dp"
+            android:background="#99000000"
+            android:paddingStart="12dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="5dp"
+            android:text="@string/qr_send"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+
+    </FrameLayout>
+
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/decimen_mode_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        app:checkedButton="@id/decimen_send_btn"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/decimen_send_btn"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/qr_send" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/decimen_receive_btn"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/qr_receive" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+    <!-- 发送设置：放在「发送当前结果」上方，点标题展开，默认收起 -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/decimen_settings_toggle"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/qr_send_settings_title"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/decimen_settings_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/qr_setting_fps"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_fps_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:entries="@array/dm_fps_entries" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_setting_bytes"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_bytes_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:entries="@array/dm_bytes_entries" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_setting_ecc"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_ecc_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:entries="@array/dm_ecc_entries" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_setting_layout"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_grid_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/decimen_size_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_setting_size"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <SeekBar
+            android:id="@+id/decimen_size_sb"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="900"
+            android:min="300" />
+    </LinearLayout>
+
+    <!-- 导出动画：同样放在「发送当前结果」上方；仅在发送模式显示 -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/decimen_export_toggle"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/qr_export_title"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/decimen_export_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/qr_export_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_export_format"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_exp_format_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_export_fps"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_exp_fps_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:entries="@array/dm_exp_fps_entries" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_export_scale"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_exp_scale_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:entries="@array/dm_exp_scale_entries" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_export_cycles"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_exp_cycles_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:entries="@array/dm_exp_cycles_entries" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/decimen_export_btn"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/qr_export_start" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/decimen_current_btn"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/qr_send_current" />
+
+    <!-- 接收设置：切换摄像头，仅接收模式显示 -->
+    <LinearLayout
+        android:id="@+id/decimen_camera_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/qr_setting_camera"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+        <Spinner
+            android:id="@+id/decimen_camera_sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/qr_privacy_note"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp" />
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

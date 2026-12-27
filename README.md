@@ -3,11 +3,11 @@
 > 一个把照片变成字符画（ASCII Art）的工具，**双向可用**：图片能转成字符画，字符画也能转回图片。
 > **安卓 App + Windows 桌面版 + 网页版**三端齐全，共用一套核心算法，转换全程本地跑。
 > 从 [tAsciiArtPlayer](https://github.com/Tans5/tAsciiArtPlayer) 的图片转换模块抽出来独立成型，
-> 去掉视频播放与文件传输整套依赖，安卓安装包压到 **1.6 MB**。
+> 去掉视频播放等整套依赖；安卓版 1.6.14 起内嵌离线二维码文件传输（Decimen），安装包约 **2.1 MB**。
 
 `Converts photos to ASCII art and back — Android, Windows and Web, fully local.`
 
-[![Release](https://img.shields.io/badge/release-v1.6.13-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.6.14-blue)](../../releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-orange)]()
 [![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20Windows%20%7C%20Web-purple)]()
@@ -17,12 +17,12 @@
 | 项 | 安卓版 | Windows 桌面版 | 网页版 |
 | --- | --- | --- | --- |
 | 工程目录 | `AsciiConverterApp/` | `AsciiConverterDesktop/` | `AsciiConverterWeb/` |
-| 版本 | **1.6.13**（versionCode 30） | 1.0.0 | 1.0.0（对齐 1.6.13 功能） |
+| 版本 | **1.6.14**（versionCode 31） | 1.0.0 | 1.0.0（对齐 1.6.13 功能） |
 | 系统要求 | Android 8.0（API 26）+ | Windows 10 / 11 x64 | 任意现代浏览器（Chrome / Edge / Safari） |
 | 界面语言 | 简中 / EN / 日本語 / 跟随系统 | 简中 / EN / 日本語 | 简中 / EN / 日本語 |
-| 体积 | release 约 1.66 MB | 约 220 MB（含 runtime） | 纯静态，无安装包 |
-| 联网 | 转换本地跑；检测更新可关 | **完全离线** | **完全离线**（页面加载后不上传任何数据） |
-| 权限 | 1 条 `INTERNET` + 存储权限 | 无特殊权限 | 无（图片只在本地浏览器处理） |
+| 体积 | release 约 2.11 MB（含内嵌离线 QR 传输） | 约 220 MB（含 runtime） | 纯静态，无安装包 |
+| 联网 | 转换本地跑；检测更新可关；二维码传输无需网络 | **完全离线** | **完全离线**（页面加载后不上传任何数据） |
+| 权限 | `INTERNET` + 存储权限 + `CAMERA`（仅收文件时按需申请） | 无特殊权限 | 无（图片只在本地浏览器处理） |
 
 ---
 
@@ -41,7 +41,7 @@
 
 ### 装到手机
 
-到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.13.apk`**）直接装。
+到 [Releases](../../releases/latest) 下载最新版 APK（如 **`ascii-converter-1.6.14.apk`**）直接装。
 Release 附件用 ASCII 文件名只是为了下载链接稳定。
 
 > 提示「未知来源应用被禁止」时，去系统设置给对应的文件管理器/浏览器开一下
@@ -491,6 +491,7 @@ apksigner verify --print-certs 你的.apk
 
 | 版本 | 主题 |
 | --- | --- |
+| **1.6.14** | **二维码传文件回归（仅安卓）**：工具栏面具图标左侧新增常驻二维码入口，内嵌 Decimen Optical Transfer v0.5.3 独立页面，屏幕→摄像头喷泉码传任意文件（≤64 MB），全程离线、无需网络/配对；支持一键发送当前转换结果、收到后直接导入转换器 |
 | **1.6.13** | **全端图像旋转**：Android / Windows 桌面 / 网页三端主界面均支持源图顺时针 90° 步进旋转，旋转参与转换、导出方向一致；网页文本预览改真·虚拟滚动 |
 | **1.6.12** | **HTML 文本预览加载提速**：颜色串 RLE 压缩（大图体积降 5–40×）、WebView 壳只建一次 + 数据增量注入，切背景不再重建文档；修字号回归导致的图变扁 |
 | **1.6.11** | **三端缩放记忆 + 网页版 PWA + 文字结果面板缩放**：换图/重启保持上次缩放倍数（复位才回 1×）；网页可装到主屏离线用；文字结果弹窗可缩放字号 |
@@ -530,11 +531,17 @@ apksigner verify --print-certs 你的.apk
   「全彩幻影坦克」的生成算法移植自该项目（`core/MirageTank.kt`），
   参数含义、默认值与数值语义均与原实现对齐。
 
+- **[bashalarmistalt/decimen-optical-transfer](https://github.com/bashalarmistalt/decimen-optical-transfer)** — **AGPL-3.0-or-later**（自 v0.4.0 起）。
+  安卓版 1.6.14 起在 `AsciiConverterApp/app/src/main/assets/decimen/` 内嵌 v0.5.3 的
+  `sender.html` / `receiver.html` 独立构建（未修改），提供离线二维码文件传输；
+  `LICENSE`、`NOTICE` 与 `README.txt` 同目录随包分发，完整对应源码见上游 v0.5.3 标签。
+
 ## 八、许可
 
 - 本项目原创部分（`AsciiConverterApp/`、校验脚本、文档等）：**MIT**，见 [`LICENSE`](LICENSE)
 - 第三方部分（`repo/`、`lib-ref/`、`deliver/image-ascii-support.patch`）：**Apache License 2.0**，见 [`NOTICE`](NOTICE)
 - 幻影坦克算法（`core/MirageTank.kt`）：来自 Mirage_Colored，**MIT License**（见上方致谢）
+- 二维码文件传输（`AsciiConverterApp/app/src/main/assets/decimen/`）：来自 Decimen Optical Transfer v0.5.3，**AGPL-3.0-or-later**（见上方致谢与目录内 `LICENSE`/`NOTICE`）
 
 ## 免责声明
 
@@ -545,6 +552,33 @@ App 的图片处理全程本地完成、不上传任何图片；「检测更新�
 ---
 
 ## 九、更新日志
+
+### 1.6.14（versionCode 31）
+
+- **二维码传文件（仅安卓端）**：工具栏在面具图标左侧新增常驻二维码入口，内嵌
+  [Decimen Optical Transfer v0.5.3](https://github.com/bashalarmistalt/decimen-optical-transfer)
+  的独立发送/接收页面（`AGPL-3.0-or-later`），替代早期自研喷泉二维码实现：
+  - 屏幕→摄像头喷泉码传任意文件（≤64 MB）、SHA-256 校验、无需网络/配对/额外 App；
+    通过 WebView 虚拟 HTTPS 源加载本地 assets，全程离线且满足相机安全上下文要求。
+  - 面板分「传文件 / 收文件」；发送可手动选任意文件，也可一键「发送当前结果」
+    （把当前字符画图片缓存注入发送页 `#cfg-file` 直接开始编码）。
+  - 接收成功后自动经 JS 桥写入 `Downloads/AsciiConverter` 并按类型处理：图片自动载入转换器、
+    TXT/ASP 与纯文本自动导入文字链路、其余格式仅保存不导入（toast 提示文件名）。
+  - 「更多选项」新增 **二维码传其他文件：开/关** 开关，默认关闭：发送端隐藏任意文件选择器
+    （只能发当前显示的图）；开启后可选择任意文件发送。
+  - **方块式显示区**：二维码 / 摄像头画面都在面板内的 440dp 方块区域显示，与图片伪装面板同款；发送时白色二维码底板铺满整个方块，发送/接收各有状态标签。
+  - **发送设置与导出动画均位于「发送当前结果」上方**（可折叠）：
+    - **传输设置（发送）**：发送帧率（10–60）、每帧字节数（500–2953）、纠错级别（L/M/Q/H）、
+      布局（1/2/4/6 个码）、显示尺寸（300–1200 px）五项，改后立即生效并持久化。
+    - **导出动画**：格式（APNG / PNG 序列 ZIP）、导出帧率（5–60）、模块缩放（1×/2×/4×/8×）、
+      循环次数（1–5），点「导出动画」生成循环动画文件并保存到 `Downloads/AsciiConverter`。
+  - **接收设置**：「切换摄像头」下拉枚举 WebView 可见的逻辑摄像头（前置/后置），可即时切换；
+    捕获宽度提到 1920、帧率降到 30，摄像头就绪后主动申请连续对焦（`focusMode:'continuous'`），
+    并对不上报对焦能力的 WebView 兜底；点击方块可全屏放大扫码（BottomSheet 自身全屏，WebView 不换窗口、相机不中断）。
+    注：Android WebView 只暴露前/后两个逻辑摄像头，物理多摄（广角/长焦等）由系统自动选择，普通 App 无法单独指定。
+  - **图像旋转入口从工具栏移入样式面板**：样式面板显示当前角度并提供复位按钮，三语言同步。
+  - 清理早期自研实现的残留代码与三语言字符串（`QR_FPS`/`QR_ECC`、视频保存等），
+    三语言补齐新入口与 AGPL 第三方声明。
 
 ### 1.6.13（versionCode 30）
 

@@ -2,12 +2,11 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <!-- 文件传递（喷泉二维码）已按需求下线，入口先移除 -->
-    <!-- 图像旋转：单击顺时针 90°，换图自动归零 -->
+    <!-- 二维码传文件：放在面具图标左边，工具栏常驻 -->
     <item
-        android:id="@+id/action_rotate"
-        android:icon="@drawable/ic_action_rotate"
-        android:title="@string/menu_rotate"
+        android:id="@+id/action_transfer"
+        android:icon="@drawable/ic_action_qr"
+        android:title="@string/qr_menu"
         app:showAsAction="always" />
 
     <!-- 图片伪装：默认哭脸，打开面板时换笑脸（图标本身也演示一次伪装） -->
@@ -30,11 +29,6 @@
         app:showAsAction="always" />
 
     <item
-        android:id="@+id/action_rotate_reset"
-        android:title="@string/menu_rotate_reset"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/action_import"
         android:title="@string/main_import"
         app:showAsAction="never" />
@@ -52,6 +46,12 @@
     <item
         android:id="@+id/action_last_error"
         android:title="@string/main_last_error"
+        app:showAsAction="never" />
+
+    <!-- 二维码传其他文件：可勾选开关，默认关，只收发当前显示的图 -->
+    <item
+        android:id="@+id/action_transfer_any"
+        android:title="@string/qr_any_files_off"
         app:showAsAction="never" />
 
     <!-- 检测更新：可勾选开关，开=启动时联网检测一次；默认关 -->
